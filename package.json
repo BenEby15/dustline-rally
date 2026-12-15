@@ -1,0 +1,9 @@
+{
+  "name": "dustline-rally",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dustline Rally: a sprite-stack rally game, exported from a Claude artifact.",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
