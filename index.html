@@ -1231,6 +1231,8 @@ def('castle', { N: 96, col: [13, 13] }, () => {
   return v;
 });
 def('gate', { N: 48, col: [8, 1], knock: true }, () => { const v = new Vox(16, 1, 7); v.box(0, 0, 0, 1, 1, 7, 0x6b4a30); v.box(15, 0, 0, 16, 1, 7, 0x6b4a30); for (const z of [1, 3, 5]) v.box(1, 0, z, 15, 1, z + 1, 0x8a8f96); v.line(1, 0, 1, 14, 0, 5, 0x8a8f96); return v; });
+def('gatepost', { N: 16, col: 2 }, () => { const v = new Vox(4, 4, 15); v.box(0, 0, 0, 4, 4, 14, 0x6b4a30); v.box(0, 0, 14, 4, 4, 15, 0xe8e4d8); v.box(1, 1, 8, 3, 3, 10, 0xe0b548); return v; });
+def('cattleguard', { N: 48, col: 0, shadow: false }, () => { const v = new Vox(16, 14, 2); v.box(0, 0, 0, 16, 14, 1, 0x2c2c32); for (const x of [1, 4, 7, 10, 13]) v.box(x, 0, 1, x + 1, 14, 2, 0xc4c8d0); v.box(0, 0, 1, 16, 1, 2, 0xe0b548); v.box(0, 13, 1, 16, 14, 2, 0xe0b548); return v; });
 def('turbine', { N: 48, col: 2 }, () => { const v = new Vox(30, 5, 40); v.cyl(15, 2.5, 0, 34, t => 1.8 - t * 0.7, 0xeeeeee); v.box(13, 1, 33, 18, 4, 36, 0xe2e2e2); for (let k = 0; k < 13; k++) { v.set(15 + k, 0, 35 + Math.round(k * 0.3), 0xf5f5f5); v.set(15 - k, 0, 35 + Math.round(k * 0.3), 0xf5f5f5); v.set(15, 0, 34 - k, 0xf5f5f5); } return v; });
 
 // ----- Morocco -----
@@ -3485,6 +3487,36 @@ function freeRunStep(run, dt, fx) {
   } else run.wedge = 0;
 }
 
+// fence lines across the route. Each has one or two openings: a gate (two tall posts) or a cattle guard (a striped steel pad). Ends are open too, so there is always a way round.
+function freeFences(W, H) {
+  const f = W.free, rnd = H.rnd, ux = Math.cos(f.h), uy = Math.sin(f.h), vx = -uy, vy = ux, SEG = 16;
+  const n = 5 + ((rnd() * 3) | 0), lo = 500, hi = f.D - 500;
+  W.free.fences = [];
+  for (let k = 0; k < n; k++) {
+    const a = lo + (k + 0.15 + rnd() * 0.7) / n * (hi - lo), l0 = (rnd() - 0.5) * 300, L = 1000 + rnd() * 600;
+    const ang = f.h + Math.PI / 2 + (rnd() - 0.5) * 1.0, dx = Math.cos(ang), dy = Math.sin(ang);
+    const cx = ux * a + vx * l0, cy = uy * a + vy * l0;
+    const gaps = [], ng = rnd() < 0.4 ? 2 : 1;
+    for (let g = 0; g < ng; g++) {
+      const s = Math.round((rnd() < 0.5 ? -1 : 1) * (120 + rnd() * (L / 2 - 260)) / SEG) * SEG;
+      if (gaps.every(q => Math.abs(q[0] - s) > 300)) gaps.push([s, rnd() < 0.5 ? 'gate' : 'guard']);
+    }
+    const name = rnd() < 0.6 ? 'fence' : 'rail_wood';
+    const clear = (x, y) => Math.hypot(x - f.sx, y - f.sy) > 160 && Math.hypot(x - f.fx, y - f.fy) > 180;
+    for (let s = -L / 2; s <= L / 2; s += SEG) {
+      const x = cx + dx * s, y = cy + dy * s;
+      if (!clear(x, y) || gaps.some(q => Math.abs(s - q[0]) <= SEG + 1)) continue;
+      H.add(name, x, y, ang, { force: 1 });
+    }
+    for (const q of gaps) {
+      const gx = cx + dx * q[0], gy = cy + dy * q[0];
+      if (q[1] === 'gate') for (const sd of [-1, 1]) H.add('gatepost', gx + dx * 26 * sd, gy + dy * 26 * sd, 0, { force: 1 });
+      else for (const o of [-SEG, 0, SEG]) H.add('cattleguard', gx + dx * o, gy + dy * o, ang, { force: 1, col: 0 });
+    }
+    W.free.fences.push({ cx, cy, ang, L, gaps });
+  }
+}
+
 function freeScatter(W, H) {
   const f = W.free, rnd = H.rnd, t = {}, ux = Math.cos(f.h), uy = Math.sin(f.h), vx = -uy, vy = ux;
   const arch = (name, x, y) => { H.add(name, x, y, f.h, { force: 1, col: 0 }); for (const sd of [-1, 1]) H.add(null, x + vx * 34.5 * sd, y + vy * 34.5 * sd, 0, { force: 1, col: 3.2 }); };
@@ -3496,6 +3528,7 @@ function freeScatter(W, H) {
   }
   for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, al = -34 + (k >> 1) * 34; H.add('hoard' + ((rnd() * 6) | 0), f.fx + ux * al + vx * sd * 44, f.fy + uy * al + vy * sd * 44, f.h + (sd > 0 ? Math.PI : 0), {}); }
   for (let k = 0; k < 8; k++) { const sd = k % 2 ? 1 : -1, al = -50 + (k >> 1) * 26; H.add('cone', f.sx + ux * al + vx * sd * 24, f.sy + uy * al + vy * sd * 24, 0, {}); }
+  freeFences(W, H);
   const SANDY = [['sandrock0', 3], ['sandrock1', 2], ['sandrock2', 1], ['dunegrass', 4], ['agave', 2], ['drybush', 2]];
   const DIRTY = [['redrock0', 4], ['redrock1', 3], ['redrock2', 1.5], ['drybush', 5], ['savgrass', 6], ['agave', 2], ['termite', 1.2], ['acacia0', 1], ['acacia1', 1.2], ['boulder0', 1], ['bale', 0.2]];
   const cell = 30, A0 = -450, A1 = f.D + 450, L = 950;
