@@ -224,6 +224,10 @@ input[type=range]{width:150px;accent-color:var(--hot);height:32px}
 @media (max-width:420px){#touch:not(.auto) .tb{width:78px;height:78px}#touch:not(.auto) #t-right{left:calc(var(--gl) + 84px)}#touch:not(.auto) #t-brake{right:calc(var(--gr) + 86px)}#touch:not(.auto) #t-hb{right:calc(var(--gr) + 92px);bottom:calc(var(--sb) + 118px);width:66px;height:66px}}
 @media (max-width:420px){#h-time,#h-speed{font-size:34px}.pn{font-size:28px}.pn svg{width:36px;height:36px}#h-notes{top:calc(var(--st) + 112px)}#h-reset{right:auto;left:var(--gl);top:calc(var(--st) + 112px);height:40px}#h-map{top:calc(var(--st) + 172px)}}
 @media (max-height:480px) and (orientation:landscape){#s-title{flex-direction:row;align-items:flex-end;gap:20px}.logo{padding-top:16px;padding-bottom:calc(18px + var(--sb));flex:1;min-width:0;align-self:flex-start}.logo h1{font-size:clamp(56px,30vh,120px)}.logo p{font-size:14px;margin-top:8px}.tmenu{max-width:360px;padding-left:0}.tmenu .btn.go{font-size:28px;min-height:58px}.rtime .big{font-size:56px}.rtime{padding:8px 14px 10px}}
+#h-compass{position:absolute;left:50%;bottom:calc(var(--sb) + 14px);transform:translateX(-50%);width:80px;text-align:center;pointer-events:none}
+#h-cdist{margin-top:2px;color:var(--paper);background:rgba(13,15,21,.6);padding:2px 6px;border-radius:3px;display:inline-block}
+#h-stuck{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:var(--disp);font-weight:900;font-size:clamp(34px,9vw,64px);color:var(--paper);text-shadow:0 4px 0 rgba(0,0,0,.4)}
+@media (max-width:520px){#h-compass{bottom:auto;top:calc(var(--st) + 60px)}}
 @media (prefers-reduced-motion:reduce){#h-count.pop{animation:none}}
 </style>
 <div id="stage">
@@ -240,6 +244,8 @@ input[type=range]{width:150px;accent-color:var(--hot);height:32px}
     <div id="h-wrong" hidden>Wrong way</div>
     <div id="h-surf" class="pix" hidden></div>
     <div id="h-cue" hidden><span class="ca l" id="h-cl">&#9664;</span><div class="ct"><i class="rec" id="h-cr"></i><i class="act" id="h-ca"></i></div><span class="ca r" id="h-cc">&#9654;</span><b id="h-mode" class="pix"></b></div>
+    <div id="h-compass" hidden><svg viewBox="0 0 80 80" width="80" height="80"><circle cx="40" cy="40" r="37" fill="rgba(13,15,21,.6)" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><g id="h-carrow"><path d="M40 9 L51 46 L40 39 L29 46 Z" fill="#ff5a1f" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g></svg><div id="h-cdist" class="pix"></div></div>
+    <div id="h-stuck" hidden></div>
     <div id="touch" hidden>
       <button class="tb" id="t-left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8z" fill="currentColor"/></svg></button>
       <button class="tb" id="t-right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M9 4l9 8-9 8z" fill="currentColor"/></svg></button>
@@ -1717,6 +1723,7 @@ function lakeAt(W, x, y, ad) {
 // surface under a point for the physics
 const _sq = { i: -1, fi: 0, d: 0, ad: 1e9 };
 function surfaceAt(W, x, y, hintFi, out) {
+  if (W.free) return surfaceAtFree(W, x, y, out);
   const tr = W.track;
   const q = hintFi != null ? trackQueryLocal(tr, x, y, hintFi, 24, _sq) : trackQuery(tr, x, y, _sq);
   out.fi = q.fi; out.d = q.d; out.ad = q.ad; out.i = q.i;
@@ -1750,6 +1757,7 @@ function surfaceAt(W, x, y, hintFi, out) {
 
 // ----- ground chunks -----
 function renderChunk(W, cx, cy) {
+  if (W.free) return renderFreeChunk(W, cx, cy);
   const S = CS + 2, x0 = cx * CS - 1, y0 = cy * CS - 1;
   const cv = makeCanvas(S, S), ctx = cv.getContext('2d');
   const img = ctx.createImageData(S, S), data = img.data;
@@ -2020,6 +2028,7 @@ function placeScenery(W) {
       if (rnd() < 0.05) { at(i + 2, side * (h + 36 + rnd() * 6)); add('gazebo' + ((rnd() * 3) | 0), P.x, P.y, P.a, {}); }
     }
   };
+  if (W.free) freeScatter(W, { add, pick, rnd, person, free, mIdx }); else {
   // start and finish
   arch('arch_start', tr.startI); arch('arch_finish', tr.finishI);
   crowd(tr.startI - 34, tr.startI + 22, -1, 3); crowd(tr.startI - 34, tr.startI + 22, 1, 3);
@@ -2177,6 +2186,7 @@ function placeScenery(W) {
       }
     }
   }
+  }
   // freeze into typed arrays + grid
   const n = W.ox.length;
   W.on = n;
@@ -2233,7 +2243,7 @@ function stepCar(run, car, inp, dt, fx) {
   lat += (1 - lat) * 0.25; // extra grip everywhere, most on loose and slippery ground
   car.water = S.water;
   if (S.water === 1) { drag += 1.1; }
-  car.surf = S.surf; car.shoulder = S.shoulder;
+  car.surf = S.surf; car.shoulder = S.shoulder; car.mud = S.mud || 0;
   const ca = Math.cos(car.a), sa = Math.sin(car.a);
   let vf = car.vx * ca + car.vy * sa, vl = -car.vx * sa + car.vy * ca;
   const maxV = 269 * sp.top * 0.78; // top speed cut so there is time to react
@@ -2261,6 +2271,8 @@ function stepCar(run, car, inp, dt, fx) {
     if (!(car.brk > 0)) car.bite = 0;
     if (car.hb) vf -= sign(vf) * Math.min(Math.abs(vf), 110 * lat * dt);
     vf -= vf * (0.01 + (drag > 0.5 ? drag * 1.6 : drag * 0.15)) * dt; // road surfaces cost a little top speed; off road and water cost a lot
+    if (car.mud > 0) vf -= vf * (0.6 + 4 * car.mud) * dt;
+    if (run.W.free && S.surf === SURF.sand) vf -= vf * 0.35 * dt;
     if (car.thr === 0 && car.brk === 0) vf -= sign(vf) * Math.min(Math.abs(vf), 14 * dt);
     // sideways grip
     const loose = su.dust || S.surf === SURF.ice ? 1 : (run.wet ? 0.5 : 0);
@@ -2401,10 +2413,13 @@ function makeRun(W, carId, paint, mode) {
     split: 0, splitT: [], penalty: 0, hits: 0, resets: 0, wrongT: 0, tick: 0, rec: [], finishT: 0, doneT: 0, topSpeed: 0, airT: 0, driftT: 0,
     wet: W.stage.weather === 'rain', msg: null,
   };
-  placeCar(W, run.car, W.track.startI - 9);
+  run.bog = 0; run.stuck = null; run.stuckN = 0; run.prevAlong = null;
+  if (W.free) { const f = W.free, c = run.car; c.x = f.sx - Math.cos(f.h) * 30; c.y = f.sy - Math.sin(f.h) * 30; c.a = f.h; c.vx = c.vy = c.vf = c.vl = c.w = c.speed = 0; }
+  else placeCar(W, run.car, W.track.startI - 9);
   return run;
 }
 function resetCar(run, penalty) {
+  if (run.W.free) { if (run.stuck) return; freeRespawn(run); run.resets++; if (penalty && run.state === 'run') run.penalty += penalty; return; }
   const tr = run.W.track, car = run.car;
   let fi = clamp(car.fi - 3, tr.startI - 9, tr.finishI + 60);
   // do not put the car in a ford or on a crest
@@ -2424,14 +2439,16 @@ function stepRun(run, inp, fx) {
     run.t += dt;
   } else if (run.state === 'done') {
     run.doneT += dt;
-    inp = { steer: clamp(-car.d * 0.03 - angDiff(car.a, tr.a[clamp(car.fi | 0, 0, tr.n - 1)]) * 2, -1, 1), thr: 0, brk: car.speed > 4 ? 0.7 : 0, hb: false };
+    inp = run.W.free ? { steer: 0, thr: 0, brk: car.speed > 4 ? 0.7 : 0, hb: false } : { steer: clamp(-car.d * 0.03 - angDiff(car.a, tr.a[clamp(car.fi | 0, 0, tr.n - 1)]) * 2, -1, 1), thr: 0, brk: car.speed > 4 ? 0.7 : 0, hb: false };
   }
   const pfi = car.fi;
+  if (run.stuck) inp = { steer: 0, thr: 0, brk: 0, hb: false };
   stepCar(run, car, inp, dt, fx);
   if (run.state === 'run') {
     if (car.speed > run.topSpeed) run.topSpeed = car.speed;
     if (car.air) run.airT += dt;
     if (car.slip > 45 && car.speed > 60) run.driftT += dt;
+    if (run.W.free) freeRunStep(run, dt, fx); else {
     // splits
     if (run.split < tr.splits.length && car.fi >= tr.splits[run.split]) {
       run.splitT.push(run.t + run.penalty); run.split++;
@@ -2446,11 +2463,12 @@ function stepRun(run, inp, fx) {
     // wrong way
     const head = angDiff(car.a, tr.a[clamp(car.fi | 0, 0, tr.n - 1)]);
     if (Math.abs(head) > 2.0 && car.vf > 30) run.wrongT += dt; else run.wrongT = 0;
+    }
     if (run.tick % 12 === 0) run.rec.push(Math.round(car.x * 2), Math.round(car.y * 2), Math.round(car.a * 100));
   }
   // rescue
   if (car.sink > 0.55) { if (fx) fx.msg('Recovered +3s'); resetCar(run, 3); }
-  else if (car.edge > 330) { if (fx) fx.msg('Recovered'); resetCar(run, 0); }
+  else if (!run.W.free && car.edge > 330) { if (fx) fx.msg('Recovered'); resetCar(run, 0); }
 }
 
 // ---------- robot driver ----------
@@ -3071,8 +3089,11 @@ const Audio2 = (() => {
     // crowd: loud near the start, finish and fan zones
     const tr = run.W.track; let near = 0;
     const fi = car.fi, dz = (i) => clamp(1 - Math.abs(fi - i) / 60, 0, 1);
+    if (run.W.free) { const f = run.W.free; near = Math.max(0, 1 - Math.hypot(car.x - f.fx, car.y - f.fy) / 260); }
+    else {
     near = Math.max(dz(tr.startI - 6), dz(tr.finishI + 10));
     for (const z of tr.zones) if (z.t === 'crowd') near = Math.max(near, dz((z.i0 + z.i1) / 2));
+    }
     crowdNear += (near - crowdNear) * Math.min(1, dt * 3);
     crowdGain.gain.setTargetAtTime(crowdNear * 0.11 * gainM, t, 0.1);
   };
@@ -3256,7 +3277,7 @@ const Save = {
   },
 };
 
-function parOf(stage) { return (typeof PARS !== 'undefined' && PARS[stage.id]) || stage_lenGuess(stage); }
+function parOf(stage) { if (stage.par) return stage.par; return (typeof PARS !== 'undefined' && PARS[stage.id]) || stage_lenGuess(stage); }
 function stage_lenGuess(stage) { return 60; }
 function medalTimes(stage) { const p = parOf(stage); return [p * 1.4, p * 1.2, p * 1.07]; } // bronze, silver, gold
 function medalFor(stage, t) { const m = medalTimes(stage); return t <= m[2] ? 3 : t <= m[1] ? 2 : t <= m[0] ? 1 : 0; }
@@ -3306,6 +3327,7 @@ function medalCount() { let n = 0, g = 0; for (const s of STAGES) { const b = Sa
 
 // bank a finished run; returns what changed, for the results screen
 function bankRun(run) {
+  if (run.W.stage.free) return bankFree(run);
   const stage = run.W.stage, c = stage.country, d = Save.d, t = run.finishT;
   const prev = d.best[stage.id] || null;
   const posBefore = rallyPos(c), seasonBefore = seasonBoard();
@@ -3337,6 +3359,232 @@ function bankRun(run) {
   out.stagePos = out.board.find(r => r.you).pos;
   return out;
 }
+
+// ==== 66_free.js ====
+// ---------- Free Roam: no road, a finish arch somewhere out there, a compass, and ground that bites ----------
+const FREE_COUNTRY = { id: 'fr', name: 'Frontier', rally: 'Free Roam', surf: 'dirt', width: 50 };
+const FREE = { SAND_T: 0.58, MUD_T: 0.735 };
+const FREE_DIRT = [0xb0693f, 0xc27a4a, 0xd08a56, 0xdd9b66];
+const FREE_SAND = [0xd9b97a, 0xe4c488, 0xedd096, 0xf4dca6];
+const FREE_MUD = [0x3f2f22, 0x4f3b2a, 0x5f4932, 0x70583c];
+const FREE_THEME = {
+  ground: FREE_DIRT, ground2: FREE_SAND, floor: FREE_DIRT, patch: 0.58, tuft: 'ripple', tuftC: [0xfbe0a8, 0xc09458], hill: 0.5,
+  road: { dirt: { c: FREE_DIRT }, sand: { c: FREE_SAND } },
+  water: [0x2f6a66, 0x3f8478, 0x62a08a], shore: [0x7a8a3a, 0x9a6a3c], lake: 1, lakeScale: 500,
+  forest: { thr: 1, dens: 0, m: [] }, open: { dens: 0, m: [] }, side: { dens: 0, m: [] },
+  village: { houses: [], props: [], fence: 'fence' }, herd: null, rail: 'rail_wood',
+};
+
+function freeDummyTrack() { // the road code needs a track to exist; this one sits far away and never meets the player
+  const X = [1e7, 1e7 + 4], Y = [1e7, 1e7];
+  const tr = { n: 2, x: Float32Array.from(X), y: Float32Array.from(Y), a: Float32Array.from([0, 0]), k: Float32Array.from([0, 0]), w: Float32Array.from([25, 25]), surf: Uint8Array.from([2, 2]), marks: [], zones: [], arcs: [], startI: 0, finishI: 1, length: 0, splits: [], notes: [] };
+  tr.bbox = [1e7, 1e7, 1e7 + 4, 1e7];
+  tr.index = new PolyIndex(tr.x, tr.y, 2, 130, 64);
+  return tr;
+}
+
+function buildFreeWorld(seed) {
+  seed = seed >>> 0;
+  const rnd = mulberry32(seed ^ 0x9e3779b1), h = rnd() * TAU, D = 4200 + rnd() * 1800;
+  const par = D / 95;
+  const stage = { id: 'free', name: 'Free Roam', country: FREE_COUNTRY, tod: 'day', weather: 'clear', blurb: 'No road. Follow the compass.', ci: -1, si: 0, no: -1, script: '', par, free: true };
+  const W = {
+    stage, country: FREE_COUNTRY, theme: FREE_THEME, track: freeDummyTrack(), seed: seed & 0xffffff, night: false, tod: TOD.day,
+    chunks: new Map(), chunkQueue: [], rivers: [], models: [], modelIdx: {},
+    ox: [], oy: [], orot: [], om: [], ofl: [], or: [], ohx: [], ohy: [],
+    free: { seed, h, D, sx: 0, sy: 0, fx: Math.cos(h) * D, fy: Math.sin(h) * D, par },
+  };
+  W.free.sa = h;
+  placeScenery(W);
+  return W;
+}
+
+const _ft = { sn: 0, mn: 0, depth: 0, surf: 2 };
+// the ground at a point: dirt, sand, or a mud pit (depth 0..1, deeper in the middle). Never near the start or the finish.
+function freeTerrain(W, x, y, o) {
+  o = o || _ft;
+  const f = W.free, s = W.seed;
+  const sn = fbm(x / 380, y / 380, s + 11, 3);
+  let mn = fbm(x / 120, y / 120, s + 21, 3);
+  const dm = Math.min(Math.hypot(x - f.sx, y - f.sy), Math.hypot(x - f.fx, y - f.fy));
+  if (dm < 200) mn -= (200 - dm) / 200 * 0.5;
+  o.sn = sn; o.mn = mn;
+  o.depth = mn > FREE.MUD_T ? clamp((mn - FREE.MUD_T) / 0.06, 0, 1) : 0;
+  o.surf = o.depth > 0 ? SURF.mud : sn > FREE.SAND_T ? SURF.sand : SURF.dirt;
+  return o;
+}
+function surfaceAtFree(W, x, y, out) {
+  const t = freeTerrain(W, x, y);
+  out.fi = 0; out.d = 0; out.ad = 0; out.i = 0; out.half = 999; out.on = true; out.edge = 1e9; out.water = 0; out.shoulder = false;
+  out.surf = t.surf; out.mud = t.depth;
+  return out;
+}
+
+function freeObstacleNear(W, x, y, r) {
+  const GC = W.GC, gx0 = Math.floor((x - r - 40 - W.gx0) / GC), gx1 = Math.floor((x + r + 40 - W.gx0) / GC), gy0 = Math.floor((y - r - 40 - W.gy0) / GC), gy1 = Math.floor((y + r + 40 - W.gy0) / GC);
+  for (let gy = gy0; gy <= gy1; gy++) {
+    if (gy < 0 || gy >= W.ggh) continue;
+    for (let gx = gx0; gx <= gx1; gx++) {
+      if (gx < 0 || gx >= W.ggw) continue;
+      const c = gy * W.ggw + gx;
+      for (let j = W.gstart[c]; j < W.gstart[c + 1]; j++) {
+        const o = W.gitems[j]; if (!(W.ofl[o] & 3) || (W.ofl[o] & OB_GONE)) continue;
+        if (Math.hypot(W.ox[o] - x, W.oy[o] - y) < W.or[o] + r) return true;
+      }
+    }
+  }
+  return false;
+}
+// nearest dry, clear ground to a point
+function freeSafeSpot(W, x, y) {
+  const t = {};
+  for (let r = 0; r <= 700; r += 16) {
+    const n = r === 0 ? 1 : Math.max(8, Math.round(r / 5));
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU + r * 0.37, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      freeTerrain(W, px, py, t);
+      if (t.mn > FREE.MUD_T - 0.07) continue;
+      if (freeObstacleNear(W, px, py, 20)) continue;
+      return [px, py];
+    }
+  }
+  return [x, y];
+}
+function freeRespawn(run) {
+  const W = run.W, f = W.free, car = run.car, p = freeSafeSpot(W, car.x, car.y);
+  car.x = p[0]; car.y = p[1]; car.a = Math.atan2(f.fy - p[1], f.fx - p[0]);
+  car.vx = car.vy = car.vf = car.vl = car.w = car.z = car.vz = car.speed = car.slip = car.steer = 0; car.air = false; car.slide = 0; car._pvf = 0;
+  run.stuck = null; run.bog = 0;
+}
+
+// per-tick rules for a free run: finish by driving through the arch, bog down in mud, wait out the 5 seconds
+function freeRunStep(run, dt, fx) {
+  const W = run.W, f = W.free, car = run.car;
+  if (run.stuck) {
+    car.vx = car.vy = car.vf = car.vl = car.w = car.speed = 0;
+    run.stuck.t -= dt;
+    if (run.stuck.t <= 0) { freeRespawn(run); if (fx) fx.msg('Back on the move'); }
+    return;
+  }
+  const ux = Math.cos(f.h), uy = Math.sin(f.h), rx = car.x - f.fx, ry = car.y - f.fy, along = rx * ux + ry * uy, lat = -rx * uy + ry * ux;
+  car.dist = Math.hypot(rx, ry);
+  if ((run.prevAlong != null && (run.prevAlong < 0) !== (along < 0) && Math.abs(lat) < 36 && car.dist < 140) || car.dist < 12) {
+    run.finishT = run.t + run.penalty; run.state = 'done'; run.doneT = 0;
+    if (fx) fx.finish(run);
+    return;
+  }
+  run.prevAlong = along;
+  if (!car.air && car.mud > 0.25 && car.speed < 42) {
+    run.bog += dt;
+    if (run.bog > 0.8) { run.stuck = { t: 5, why: 'Stuck in the mud' }; run.stuckN++; run.bog = 0; if (fx) fx.msg('Stuck in the mud'); }
+  } else run.bog = Math.max(0, run.bog - dt * 2);
+  // wedged against a rock or bush with the pedal down
+  if (!car.air && car.thr > 0.5 && car.speed < 6 && car.mud < 0.25) {
+    run.wedge = (run.wedge || 0) + dt;
+    if (run.wedge > 3) { run.stuck = { t: 5, why: 'Wedged in' }; run.stuckN++; run.wedge = 0; if (fx) fx.msg('Wedged in'); }
+  } else run.wedge = 0;
+}
+
+function freeScatter(W, H) {
+  const f = W.free, rnd = H.rnd, t = {}, ux = Math.cos(f.h), uy = Math.sin(f.h), vx = -uy, vy = ux;
+  const arch = (name, x, y) => { H.add(name, x, y, f.h, { force: 1, col: 0 }); for (const sd of [-1, 1]) H.add(null, x + vx * 34.5 * sd, y + vy * 34.5 * sd, 0, { force: 1, col: 3.2 }); };
+  arch('arch_start', f.sx, f.sy); arch('arch_finish', f.fx, f.fy);
+  // a crowd at the finish
+  for (let k = 0; k < 22; k++) {
+    const sd = k % 2 ? 1 : -1, al = -40 + rnd() * 70, lt = sd * (50 + rnd() * 26);
+    H.person(f.fx + ux * al + vx * lt, f.fy + uy * al + vy * lt, sd > 0 ? f.h - Math.PI : f.h);
+  }
+  for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, al = -34 + (k >> 1) * 34; H.add('hoard' + ((rnd() * 6) | 0), f.fx + ux * al + vx * sd * 44, f.fy + uy * al + vy * sd * 44, f.h + (sd > 0 ? Math.PI : 0), {}); }
+  for (let k = 0; k < 8; k++) { const sd = k % 2 ? 1 : -1, al = -50 + (k >> 1) * 26; H.add('cone', f.sx + ux * al + vx * sd * 24, f.sy + uy * al + vy * sd * 24, 0, {}); }
+  const SANDY = [['sandrock0', 3], ['sandrock1', 2], ['sandrock2', 1], ['dunegrass', 4], ['agave', 2], ['drybush', 2]];
+  const DIRTY = [['redrock0', 4], ['redrock1', 3], ['redrock2', 1.5], ['drybush', 5], ['savgrass', 6], ['agave', 2], ['termite', 1.2], ['acacia0', 1], ['acacia1', 1.2], ['boulder0', 1], ['bale', 0.2]];
+  const cell = 30, A0 = -450, A1 = f.D + 450, L = 950;
+  for (let a = A0; a < A1; a += cell) for (let l = -L; l <= L; l += cell) {
+    const aa = a + rnd() * cell, ll = l + rnd() * cell, x = ux * aa + vx * ll, y = uy * aa + vy * ll;
+    if (Math.hypot(x - f.sx, y - f.sy) < 130 || Math.hypot(x - f.fx, y - f.fy) < 150) continue;
+    freeTerrain(W, x, y, t);
+    if (t.mn > FREE.MUD_T - 0.03) continue;
+    const cn = fbm(x / 220, y / 220, W.seed + 41, 2), dens = cn > 0.56 ? 0.46 : cn < 0.36 ? 0.1 : 0.24;
+    if (rnd() > dens) continue;
+    H.add(H.pick(t.surf === SURF.sand ? SANDY : DIRTY), x, y, rnd() * TAU, { space: 4 });
+  }
+  // landmarks
+  for (let k = 0, placed = 0; k < 80 && placed < 16; k++) {
+    const aa = 250 + rnd() * (f.D - 500), ll = (rnd() < 0.5 ? -1 : 1) * (140 + rnd() * 760), x = ux * aa + vx * ll, y = uy * aa + vy * ll;
+    freeTerrain(W, x, y, t); if (t.mn > FREE.MUD_T - 0.05) continue;
+    if (H.add(rnd() < 0.6 ? 'kopje' : 'mesa', x, y, rnd() * TAU, { space: 44 }) >= 0) placed++;
+  }
+}
+
+function renderFreeChunk(W, cx, cy) {
+  const S = CS + 2, x0 = cx * CS - 1, y0 = cy * CS - 1;
+  const cv = makeCanvas(S, S), ctx = cv.getContext('2d'), img = ctx.createImageData(S, S), data = img.data, seed = W.seed;
+  const G = 4, gn = Math.ceil(S / G) + 2, hs = new Float32Array(gn * gn), sn = new Float32Array(gn * gn), mn = new Float32Array(gn * gn), pn = new Float32Array(gn * gn), t = {};
+  for (let gy = 0; gy < gn; gy++) for (let gx = 0; gx < gn; gx++) {
+    const wx = x0 + gx * G, wy = y0 + gy * G, k = gy * gn + gx;
+    hs[k] = (fbm((wx - 9) / 170, (wy - 9) / 170, seed + 1, 3) - fbm((wx + 9) / 170, (wy + 9) / 170, seed + 1, 3)) * 16;
+    freeTerrain(W, wx, wy, t); sn[k] = t.sn; mn[k] = t.mn; pn[k] = fbm(wx / 300, wy / 300, seed + 2, 3);
+  }
+  for (let py = 0; py < S; py++) {
+    const wy = y0 + py, gyf = py / G, gy = gyf | 0, fy = gyf - gy;
+    for (let px = 0; px < S; px++) {
+      const wx = x0 + px, gxf = px / G, gx = gxf | 0, fx = gxf - gx, k = gy * gn + gx, k2 = k + gn;
+      const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+      const hsv = hs[k] * w00 + hs[k + 1] * w10 + hs[k2] * w01 + hs[k2 + 1] * w11;
+      const sv = sn[k] * w00 + sn[k + 1] * w10 + sn[k2] * w01 + sn[k2 + 1] * w11;
+      const mv = mn[k] * w00 + mn[k + 1] * w10 + mn[k2] * w01 + mn[k2 + 1] * w11;
+      const pv = pn[k] * w00 + pn[k + 1] * w10 + pn[k2] * w01 + pn[k2 + 1] * w11;
+      const hp = hash2(wx, wy, seed), dth = BAYER[(wx & 3) | ((wy & 3) << 2)] / 16 - 0.47;
+      let col;
+      const md = (mv + dth * 0.012 - FREE.MUD_T) / 0.06;
+      if (md > 0) {
+        const dep = md > 1 ? 1 : md;
+        let idx = 2.3 - dep * 1.7 + dth * 0.7 + ((hp & 255) / 255 - 0.5) * 0.5;
+        col = FREE_MUD[idx < 0 ? 0 : idx > 3 ? 3 : idx | 0];
+        if (dep > 0.3 && vnoise(wx / 8, wy / 8, seed + 31) > 0.64 + dth * 0.04) col = mixCol(col, 0x8a9aa0, 0.45); // wet shine
+      } else {
+        const sandy = sv + dth * 0.03 > FREE.SAND_T, ramp = sandy ? FREE_SAND : FREE_DIRT;
+        const idx = 1.5 + hsv * 0.55 + dth * 1.15 + ((hp & 255) / 255 - 0.5) * 0.7 - 0.3;
+        col = ramp[idx < 0 ? 0 : idx > 3 ? 3 : idx | 0];
+        if (md > -0.16) col = mixCol(col, 0x4a3626, 0.55); // damp rim round a pit
+        else if (sandy) {
+          const v = ((wy + Math.sin(wx * 0.06 + pv * 24) * 3.5 + pv * 90) % 8 + 8) % 8;
+          if (v < 1) col = FREE_SAND[0]; else if (v < 2 && (hp & 1)) col = FREE_SAND[3];
+        } else {
+          const hc = hash2(wx >> 3, wy >> 3, seed + 9);
+          if ((hc & 7) < 2) {
+            const dx = (wx & 7) - (((hc >> 3) & 3) + 1), dy = (wy & 7) - (((hc >> 5) & 3) + 2);
+            if ((dy === 0 && (dx === 0 || dx === 2)) || (dy === -1 && dx === 1)) col = 0xb9a653; else if (dy === 1 && dx === 1) col = 0x7a6a30;
+          }
+          if ((hp & 255) < 4) col = 0x7a4a2c;
+        }
+      }
+      const p = (py * S + px) * 4;
+      data[p] = col >> 16; data[p + 1] = (col >> 8) & 255; data[p + 2] = col & 255; data[p + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return { cv, ctx, x0, y0, cx, cy, used: 0 };
+}
+
+// what a finished free run earns
+function bankFree(run) {
+  const d = Save.d, stage = run.W.stage, t = run.finishT, f = run.W.free;
+  if (!d.free) d.free = { runs: 0, bestSpeed: 0 };
+  const medal = medalFor(stage, t), speed = f.D / t, prev = d.free.bestSpeed || 0;
+  const out = { t, prev: prev ? f.D / prev : null, newBest: speed > prev, medal, pay: [], credits: 0, free: true, stuck: run.stuckN, dist: f.D, speed };
+  const add = (label, n) => { if (n > 0) { out.pay.push([label, n]); out.credits += n; } };
+  add('Reached the arch', 150);
+  if (medal) add(MEDAL_NAMES[medal] + ' medal', MEDAL_PAY[medal] / 2);
+  if (run.stuckN === 0) add('Never stuck', 100);
+  if (run.hits === 0) add('No crashes', 100);
+  if (out.newBest) d.free.bestSpeed = speed;
+  d.free.runs++; d.credits += out.credits;
+  d.stats.runs++; d.stats.dist += f.D / 7.5 / 1000; d.stats.air += run.airT; d.stats.hits += run.hits; d.stats.time += t;
+  Save.store();
+  return out;
+}
+function freeUnlocked() { return location.hash === '#free' || Object.keys(Save.d.best).length >= STAGES.length; }
 
 // ==== 70_ui.js ====
 // ---------- menus, HUD, input ----------
@@ -3413,7 +3661,7 @@ const UI = (() => {
       return '<section class="screen clear" id="s-title"><div class="logo"><h1>Dustline</h1><div class="dust"><i></i><i></i><i></i><i></i><span class="plate">RALLY</span></div>' +
         '<p>Seven countries, twenty-one stages, six cars. Every tree, house and car is a stack of flat pixel slices.</p></div>' +
         '<div class="tmenu"><button class="btn go" data-a="drive" data-v="' + ns.id + '">' + (drove ? 'Continue' : 'Start rally') + '<small>SS' + (ns.si + 1) + ' ' + ns.name + ' · ' + ns.country.name + '</small></button>' +
-        '<div class="row"><button class="btn sm" data-a="rallies">Rallies</button><button class="btn sm" data-a="garage">Garage</button><button class="btn sm" data-a="settings">Settings</button></div>' +
+        '<div class="row"><button class="btn sm" data-a="rallies">Rallies</button><button class="btn sm" data-a="garage">Garage</button><button class="btn sm" data-a="settings">Settings</button><button class="btn sm" data-a="' + (freeUnlocked() ? 'freeroam' : 'freelocked') + '">Free Roam</button></div>' +
         '<div class="tstat"><span><b>' + drove + '</b>/21 stages</span><span><b>' + mc.n + '</b> medals</span><span><b>' + fmtCr(Save.d.credits) + '</b> credits</span>' + (Save.ok ? '' : '<span style="color:var(--bad)">This browser is blocking saves</span>') + '</div></div></section>';
     },
     rallies() {
@@ -3491,9 +3739,18 @@ const UI = (() => {
     },
     pause() {
       const st = G.W.stage;
-      return '<section class="screen"><div class="panel dlg"><span class="pix" style="color:var(--hot)">SS' + (st.si + 1) + ' ' + st.name + '</span><h2>Paused</h2><button class="btn go" data-a="resume">Resume</button><button class="btn" data-a="restart">Restart stage</button><button class="btn" data-a="settings" data-v="pause">Settings</button><button class="btn" data-a="quit">Leave stage</button></div></section>';
+      return '<section class="screen"><div class="panel dlg"><span class="pix" style="color:var(--hot)">' + (st.free ? 'FREE ROAM' : 'SS' + (st.si + 1) + ' ' + st.name) + '</span><h2>Paused</h2><button class="btn go" data-a="resume">Resume</button><button class="btn" data-a="restart">' + (st.free ? 'Restart this map' : 'Restart stage') + '</button><button class="btn" data-a="settings" data-v="pause">Settings</button><button class="btn" data-a="quit">Leave stage</button></div></section>';
+    },
+    freeResults(o) {
+      const st = G.W.stage, mt = medalTimes(st);
+      const medalChip = o.medal ? '<span class="chip ' + ['', 'bronze', 'silver', 'gold'][o.medal] + '">' + MEDAL_NAMES[o.medal] + ' medal</span>' : '<span class="chip">No medal · bronze is ' + fmtTime(mt[0]) + '</span>';
+      const stuck = '<span class="chip' + (o.stuck ? ' bad' : ' good') + '">' + (o.stuck ? 'Stuck ' + o.stuck + (o.stuck > 1 ? ' times' : ' time') : 'Never stuck') + '</span>';
+      return '<section class="screen"><div class="scroll"><div class="wrap"><div class="plate rtime"><div class="big">' + fmtTime(o.t) + '</div><div class="sub">' + medalChip + stuck + (o.newBest ? '<span class="chip good">Fastest run yet</span>' : '') + '</div></div>' +
+        '<div class="panel pay"><h3 class="pix" style="color:var(--mute);margin:0 0 4px;font-weight:400">Prize money</h3>' + o.pay.map(p => '<div><span>' + p[0] + '</span><span class="num">+' + fmtCr(p[1]) + '</span></div>').join('') + '<div><span>Total</span><span class="num">+' + fmtCr(o.credits) + ' CR</span></div></div>' +
+        '<div class="acts"><button class="btn go" data-a="freeroam">New map</button><button class="btn" data-a="freeretry">Retry this map</button><button class="btn" data-a="quit">Menu</button></div></div></div></section>';
     },
     results(o) {
+      if (o.free) return SCREENS.freeResults(o);
       const st = G.W.stage, c = st.country, mt = medalTimes(st);
       const medalChip = o.medal ? '<span class="chip ' + ['', 'bronze', 'silver', 'gold'][o.medal] + '">' + MEDAL_NAMES[o.medal] + ' medal</span>' : '<span class="chip">No medal · bronze is ' + fmtTime(mt[0]) + '</span>';
       const delta = o.prev == null ? '<span class="chip good">First time set</span>' : o.newBest ? '<span class="chip good">New best ' + fmtDelta(o.t - o.prev) + '</span>' : '<span class="chip bad">' + fmtDelta(o.t - o.prev) + ' off your best</span>';
@@ -3561,8 +3818,11 @@ const UI = (() => {
       case 'go': Save.d.seen.help = 1; Save.store(); startStage(v); break;
       case 'resume': resume(); break;
       case 'pause': if (settingsFrom === 'pause') { show('pause'); } break;
-      case 'restart': startStage(G.W.stage.id); break;
-      case 'quit': show('rally', G.W.stage.ci); break;
+      case 'restart': if (G.W.stage.free) startFree(freeSeed); else startStage(G.W.stage.id); break;
+      case 'quit': if (G.W.stage.free) show('title'); else show('rally', G.W.stage.ci); break;
+      case 'freeroam': Audio2.click(); startFree(); break;
+      case 'freeretry': startFree(freeSeed); break;
+      case 'freelocked': toast('Finish all 21 stages to open Free Roam'); break;
       case 'champ': Audio2.medal(3); show('champ'); break;
     }
   }
@@ -3577,6 +3837,7 @@ const UI = (() => {
     $('h-reset').hidden = !touchMode;
   }
   function toAttract() {
+    if (G.W && G.W.free) { results = null; debris.length = 0; $('hud').hidden = true; loadStage(nextStage().id, 'kestrel', 0, { attract: true, quiet: true }); return; }
     G.attract = true; G.run = makeRun(G.W, 'kestrel', 0); G.ghost = null; G.ghostRec = null; G.state = 'attract'; debris.length = 0; results = null;
     $('hud').hidden = true;
   }
@@ -3602,6 +3863,30 @@ const UI = (() => {
       G.W.bakedAll = true;
     };
     loadStage(id, Save.d.car, Save.d.paint[Save.d.car] || 0, { ghost: g }).then(done);
+  }
+  let freeSeed = 0;
+  function startFree(seed) {
+    if (seed == null) seed = (Math.random() * 4294967296) >>> 0;
+    freeSeed = seed; results = null;
+    show(''); $('hud').hidden = true;
+    $('l-ss').textContent = 'Free Roam · open country'; $('l-name').textContent = 'Free Roam'; $('l-blurb').textContent = 'No road. Follow the compass to the arch.'; $('l-bar').style.width = '0'; $('loading').hidden = false;
+    Audio2.music(false); Audio2.silence();
+    const done = () => {
+      $('loading').hidden = true; $('hud').hidden = false;
+      noteIdx = 0; saidTo = -1; voiced = -1; noteKey = ''; lastSurf = -1; surfT = 0; deltaT = 0;
+      $('h-notes').innerHTML = ''; $('h-delta').hidden = true; $('h-count').hidden = true; $('h-wrong').hidden = true;
+      $('h-ss').textContent = 'FREE ROAM';
+      $('h-prog').querySelectorAll('b').forEach(b => b.remove());
+      const f = G.W.free, sc = 70 / (f.D * 1.15), cx = (f.sx + f.fx) / 2, cy = (f.sy + f.fy) / 2;
+      mapBase = makeCanvas(84, 84); const c = mapBase.getContext('2d');
+      c.fillStyle = 'rgba(13,15,21,.6)'; c.fillRect(0, 0, 84, 84);
+      c.fillStyle = '#3ddc84'; c.beginPath(); c.arc(42 + (f.sx - cx) * sc, 42 + (f.sy - cy) * sc, 3, 0, TAU); c.fill();
+      c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(42 + (f.fx - cx) * sc, 42 + (f.fy - cy) * sc, 3, 0, TAU); c.fill();
+      mapBase.info = { sc, ox: 42, oy: 42, m: { x0: cx, y0: cy } };
+      applySettings();
+      toast('Follow the compass to the arch');
+    };
+    loadStage('free', 'hopper', Save.d.paint.hopper || 0, { free: true, seed }).then(done);
   }
   function pause() { if (G.state !== 'race' || G.run.state === 'done') return; G.state = 'paused'; Audio2.silence(); show('pause'); }
   function resume() { if (G.state !== 'paused') return; show(''); G.state = 'race'; G.last = performance.now(); }
@@ -3641,7 +3926,18 @@ const UI = (() => {
     const kmh = car.speed / 7.5 * 3.6;
     $('h-speed').textContent = Math.round(set().mph ? kmh * 0.621 : kmh);
     $('h-gear').textContent = car.vf < -2 ? 'R' : car.gear;
-    $('h-prog').firstElementChild.style.width = clamp((car.fi - tr.startI) / (tr.finishI - tr.startI) * 100, 0, 100) + '%';
+    if (G.W.free) {
+      const f = G.W.free, ux = f.fx - car.x, uy = f.fy - car.y, dist = Math.hypot(ux, uy) || 1, nx = ux / dist, ny = uy / dist;
+      const sx = cam.cs * nx - cam.sn * ny, sy = (cam.sn * nx + cam.cs * ny) * SQ;
+      $('h-compass').hidden = false;
+      $('h-carrow').setAttribute('transform', 'rotate(' + (Math.atan2(sy, sx) * 180 / Math.PI + 90).toFixed(1) + ' 40 40)');
+      const m = dist / 7.5; $('h-cdist').textContent = set().mph ? Math.round(m * 3.281) + ' ft' : Math.round(m) + ' m';
+      $('h-prog').firstElementChild.style.width = clamp((1 - dist / f.D) * 100, 0, 100) + '%';
+      const sk = run.stuck && run.state === 'run'; $('h-stuck').hidden = !sk; if (sk) $('h-stuck').textContent = 'Stuck ' + Math.ceil(run.stuck.t);
+    } else {
+      if (!$('h-compass').hidden) { $('h-compass').hidden = true; $('h-stuck').hidden = true; }
+      $('h-prog').firstElementChild.style.width = clamp((car.fi - tr.startI) / (tr.finishI - tr.startI) * 100, 0, 100) + '%';
+    }
     if (countT > 0) { countT -= dt; if (countT <= 0) $('h-count').hidden = true; }
     if (deltaT > 0) { deltaT -= dt; if (deltaT <= 0) $('h-delta').hidden = true; }
     { const cue = run.cue, ce = $('h-cue'), on = !!(cue && cue.on && run.state === 'run' && set().guide !== 0);
@@ -3721,7 +4017,7 @@ const UI = (() => {
     if (edge(0) && screen && screen !== 'pause') { const f = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.a ? document.activeElement : $('ui').querySelector('.btn.go'); if (f) f.click(); }
   }
   U.readInput = (inp) => {
-    const s = set(), cr = (s.cruise == null ? 2 : +s.cruise) > 0, auto = cr || kbUsed ? false : (s.auto == null ? touchMode : !!s.auto);
+    const s = set(), cr = !(G.W && G.W.free) && (s.cruise == null ? 2 : +s.cruise) > 0, auto = cr || kbUsed ? false : (s.auto == null ? touchMode : !!s.auto);
     let steer = (keys.right || tb.right ? 1 : 0) - (keys.left || tb.left ? 1 : 0);
     let brk = keys.down || tb.brake ? 1 : 0, thr = keys.up || tb.gas ? 1 : 0, hb = !!(keys.hb || tb.hb);
     if (pad.on) { if (Math.abs(pad.steer) > Math.abs(steer)) steer = clamp(pad.steer, -1, 1); thr = Math.max(thr, pad.thr); brk = Math.max(brk, pad.brk); hb = hb || pad.hb; }
@@ -3814,13 +4110,13 @@ function loadStage(stageId, carId, paint, opts) {
   opts = opts || {};
   const token = ++G.loadToken;
   G.state = 'loading';
-  const stage = STAGE_BY_ID[stageId];
+  const stage = opts.free ? null : STAGE_BY_ID[stageId];
   return new Promise((resolve) => {
     const prog = (p, t) => { if (hasUI && !opts.quiet) UI.loading(p, t); };
     prog(0.02, 'Laying out the stage');
     setTimeout(() => {
       if (token !== G.loadToken) return;
-      const W = buildWorld(stage);
+      const W = opts.free ? buildFreeWorld(opts.seed) : buildWorld(stage);
       let mi = 0;
       const bakeSome = () => {
         if (token !== G.loadToken) return;
@@ -3833,7 +4129,7 @@ function loadStage(stageId, carId, paint, opts) {
         G.W = W; G.run = makeRun(W, carId, paint, opts.mode);
         G.attract = !!opts.attract;
         P.n = 0; debris.length = 0; G.acc = 0;
-        initWeather(stage.weather);
+        initWeather(W.stage.weather);
         updateCam(G.run, 0.016, true);
         // ground around the start
         const car = G.run.car; let k = 0; const list = [];
@@ -3867,7 +4163,7 @@ function stepGame(dt) {
   while (G.acc >= DT) {
     G.acc -= DT;
     car0._px = car0.x; car0._py = car0.y; car0._pa = car0.a;
-    if (G.attract || G.auto) botDrive(run, G.auto || 0.8, inp); else if (hasUI) { UI.readInput(inp); softenSteer(run, inp); cruiseDrive(run, inp); }
+    if (G.attract || G.auto) botDrive(run, G.auto || 0.8, inp); else if (hasUI) { UI.readInput(inp); if (G.W.free) { if (Math.abs(inp.steer) === 1) inp.steer *= 1 - 0.3 * clamp(run.car.speed / 260, 0, 1); } else { softenSteer(run, inp); cruiseDrive(run, inp); } }
     if (G.attract && run.state === 'count') run.count = Math.min(run.count, 0.5);
     stepRun(run, inp, FX);
     if (G.attract && run.state === 'done' && run.doneT > 2.5) { G.run = makeRun(G.W, run.car.spec.id, 0); debris.length = 0; return; }
