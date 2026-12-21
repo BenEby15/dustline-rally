@@ -3123,7 +3123,7 @@ function carEffects(G, dt) {
 // ==== 60_audio.js ====
 // ---------- sound: everything is synthesised ----------
 const Audio2 = (() => {
-  let ac = null, master, engGain, engFilt, o1, o2, o3, skidGain, skidFilt, rollGain, rollFilt, ambGain, ambFilt, crowdGain, musGain, noiseBuf;
+  let ac = null, sirGain, sirFilt, sirO1, sirO2, sirPh = 0, master, engGain, engFilt, o1, o2, o3, skidGain, skidFilt, rollGain, rollFilt, ambGain, ambFilt, crowdGain, musGain, noiseBuf;
   let vol = 0.8, musicOn = true, musicTimer = null, musStep = 0, musNext = 0, musWanted = false, ready = false;
   const A = {};
   function init() {
@@ -3154,6 +3154,10 @@ const Audio2 = (() => {
     const lfo = ac.createOscillator(); lfo.frequency.value = 7; const lg = ac.createGain(); lg.gain.value = 300; lfo.connect(lg); lg.connect(cf.frequency); lfo.start();
     noise().connect(cf); cf.connect(crowdGain); crowdGain.connect(master);
     musGain = ac.createGain(); musGain.gain.value = 0.5; musGain.connect(master);
+    // police siren: two detuned squares through a bandpass, pitch swept from A.update
+    sirGain = ac.createGain(); sirGain.gain.value = 0; sirFilt = ac.createBiquadFilter(); sirFilt.type = 'bandpass'; sirFilt.frequency.value = 1100; sirFilt.Q.value = 1.2;
+    sirO1 = ac.createOscillator(); sirO1.type = 'square'; sirO2 = ac.createOscillator(); sirO2.type = 'triangle'; sirO2.detune.value = 12;
+    sirO1.connect(sirFilt); sirO2.connect(sirFilt); sirFilt.connect(sirGain); sirGain.connect(master); sirO1.start(); sirO2.start();
     ready = true;
     if (musWanted) A.music(true);
   }
@@ -3172,6 +3176,7 @@ const Audio2 = (() => {
     s.connect(fl); fl.connect(gg); gg.connect(dest || master); s.start(t0, Math.random()); s.stop(t0 + dur + 0.02);
   }
   A.init = () => { init(); loadVoice(); if (!vbuf) A.primeVoice(); };
+  A.sirenLevel = () => (sirGain ? { gain: +sirGain.gain.value.toFixed(3), freq: Math.round(sirO1.frequency.value) } : null); // for tests
   A.setVol = (v) => { vol = v; if (master) master.gain.value = v; };
   A.click = () => { if (ready) tone(660, ac.currentTime, 0.05, 'square', 0.06, 880); };
   A.back = () => { if (ready) tone(520, ac.currentTime, 0.06, 'square', 0.05, 360); };
@@ -3197,6 +3202,13 @@ const Audio2 = (() => {
     o1.frequency.setTargetAtTime(f, t, 0.03); o2.frequency.setTargetAtTime(f * 0.5, t, 0.03); o3.frequency.setTargetAtTime(f * 1.505, t, 0.03);
     engFilt.frequency.setTargetAtTime(260 + rpm * 1500 + car.thr * 900, t, 0.05);
     engGain.gain.setTargetAtTime((0.045 + car.thr * 0.075 + rpm * 0.03) * gainM, t, 0.05);
+    { // siren: wail when they are on you, yelp at four stars and up; louder the closer the nearest cruiser
+      const H = run.H, d = H ? H.sirenD : 1e9, near = H && H.stars > 0 || (H && H.blocks.length) ? clamp(1 - (d - 60) / 640, 0, 1) : 0;
+      const yelp = H && H.stars >= 4, per = yelp ? 0.32 : 2.2; sirPh = (sirPh + (dt || 0) / per) % 1;
+      const sw = yelp ? sirPh : 0.5 - 0.5 * Math.cos(sirPh * TAU), f = 640 + 520 * sw;
+      sirO1.frequency.setTargetAtTime(f, t, 0.02); sirO2.frequency.setTargetAtTime(f, t, 0.02);
+      sirGain.gain.setTargetAtTime(near * near * 0.085 * (quiet ? 0 : 1), t, 0.08);
+    }
     const su = SURFS[car.surf] || SURFS[0], slide = car.air ? 0 : clamp((car.slip - 18) / 90, 0, 1);
     if (su.dust) {
       skidFilt.frequency.setTargetAtTime(500, t, 0.05); skidFilt.Q.value = 0.7;
@@ -4275,7 +4287,7 @@ function heatStep(run, dt, fx) {
   // cops
   if (H.cops.length < H.stars && H.spawnT <= 0) { heatSpawnCop(H, W, car); H.spawnT = 2.4; }
   const topV = 118 + 17 * H.stars;
-  let near = 0, close = false, hold = 0;
+  let near = 0, close = false, hold = 0; H.sirenD = 1e9;
   for (let ci = H.cops.length - 1; ci >= 0; ci--) {
     const c = H.cops[ci], e = c.e, gap = (car.fi - c.s) * STEP;
     c.stun = Math.max(0, c.stun - dt);
@@ -4290,7 +4302,7 @@ function heatStep(run, dt, fx) {
     e.roll += (clamp(dl / dt * 0.004, -0.15, 0.15) - e.roll) * Math.min(1, 6 * dt);
     e.live = copModels()[((Math.floor(H.flash / 0.16) + c.k) & 1)]; e.ph = (Math.floor(H.flash / 0.16) + c.k) & 1;
     const dx = e.x - car.x, dy = e.y - car.y, d = Math.hypot(dx, dy);
-    if (d < 520) near++;
+    if (d < 520) near++; if (d < H.sirenD) H.sirenD = d;
     if (d < 21 && H.ramCd <= 0) {
       H.ramCd = 1.6; H.rams++; run.hits++; run.penalty += 1.5; car.vx *= 0.85; car.vy *= 0.85; c.stun = 1.0; c.v *= 0.5; c.lat += (c.lat >= car.d ? 1 : -1) * 10;
       if (fx) { fx.crash(car, 90, (e.x + car.x) / 2, (e.y + car.y) / 2, -1); fx.msg('Rammed by the cops +1.5s'); }
@@ -4316,7 +4328,7 @@ function heatStep(run, dt, fx) {
     const b = H.blocks[bi];
     if (car.fi > b.s + 30) { for (const e of b.ents) { const i = W.ents.indexOf(e); if (i >= 0) W.ents.splice(i, 1); } H.blocks.splice(bi, 1); continue; }
     for (const e of b.ents) {
-      e.live = copModels()[(Math.floor(H.flash / 0.16)) & 1]; e.ph = (Math.floor(H.flash / 0.16)) & 1;
+      e.live = copModels()[(Math.floor(H.flash / 0.16)) & 1]; e.ph = (Math.floor(H.flash / 0.16)) & 1; H.sirenD = Math.min(H.sirenD, Math.hypot(e.x - car.x, e.y - car.y));
       if (H.ramCd <= 0 && Math.hypot(e.x - car.x, e.y - car.y) < 19) {
         H.ramCd = 1.5; H.rams++; run.hits++; run.penalty += 3; car.vx *= 0.5; car.vy *= 0.5;
         if (fx) { fx.crash(car, 140, e.x, e.y, -1); fx.msg('Roadblock +3s'); }
