@@ -227,6 +227,11 @@ input[type=range]{width:150px;accent-color:var(--hot);height:32px}
 #h-compass{position:absolute;left:50%;bottom:calc(var(--sb) + 14px);transform:translateX(-50%);width:80px;text-align:center;pointer-events:none}
 #h-cdist{margin-top:2px;color:var(--paper);background:rgba(13,15,21,.6);padding:2px 6px;border-radius:3px;display:inline-block}
 #h-stuck{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:var(--disp);font-weight:900;font-size:clamp(34px,9vw,64px);color:var(--paper);text-shadow:0 4px 0 rgba(0,0,0,.4)}
+#h-fm{position:absolute;left:0;right:0;top:calc(var(--st) + 52px);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;font-family:var(--disp);color:var(--paper);text-shadow:0 2px 0 rgba(0,0,0,.45)}
+#h-fm .fbig{font-weight:900;font-size:clamp(34px,8vw,56px);line-height:1}#h-fm .fbig small{font-size:.5em;opacity:.7}
+#h-fm .fl{font-weight:800;font-size:18px;text-transform:uppercase;letter-spacing:.04em;text-align:center;padding:0 12px}
+#h-fm .ft{font-weight:900;font-size:26px;color:#ffcf3a;text-transform:uppercase}
+#h-fm .fb{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;text-transform:uppercase}#h-fm .fb i{display:block;width:180px;height:12px;background:rgba(13,15,21,.65);border:2px solid rgba(255,255,255,.7);border-radius:2px;overflow:hidden}#h-fm .fb b{display:block;height:100%}
 @media (max-width:520px){#h-compass{bottom:auto;top:calc(var(--st) + 60px)}}
 @media (prefers-reduced-motion:reduce){#h-count.pop{animation:none}}
 </style>
@@ -246,6 +251,7 @@ input[type=range]{width:150px;accent-color:var(--hot);height:32px}
     <div id="h-cue" hidden><span class="ca l" id="h-cl">&#9664;</span><div class="ct"><i class="rec" id="h-cr"></i><i class="act" id="h-ca"></i></div><span class="ca r" id="h-cc">&#9654;</span><b id="h-mode" class="pix"></b></div>
     <div id="h-compass" hidden><svg viewBox="0 0 80 80" width="80" height="80"><circle cx="40" cy="40" r="37" fill="rgba(13,15,21,.6)" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><g id="h-carrow"><path d="M40 9 L51 46 L40 39 L29 46 Z" fill="#ff5a1f" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g></svg><div id="h-cdist" class="pix"></div></div>
     <div id="h-stuck" hidden></div>
+    <div id="h-fm"></div>
     <div id="touch" hidden>
       <button class="tb" id="t-left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8z" fill="currentColor"/></svg></button>
       <button class="tb" id="t-right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M9 4l9 8-9 8z" fill="currentColor"/></svg></button>
@@ -2415,7 +2421,7 @@ function makeRun(W, carId, paint, mode) {
     split: 0, splitT: [], penalty: 0, hits: 0, resets: 0, wrongT: 0, tick: 0, rec: [], finishT: 0, doneT: 0, topSpeed: 0, airT: 0, driftT: 0,
     wet: W.stage.weather === 'rain', msg: null,
   };
-  run.bog = 0; run.stuck = null; run.stuckN = 0; run.prevAlong = null;
+  run.bog = 0; run.stuck = null; run.stuckN = 0; run.prevAlong = null; run.m = W.free ? modeRunInit(W) : null; run.fail = null;
   if (W.free) { const f = W.free, c = run.car; c.x = f.sx - Math.cos(f.h) * 30; c.y = f.sy - Math.sin(f.h) * 30; c.a = f.h; c.vx = c.vy = c.vf = c.vl = c.w = c.speed = 0; }
   else placeCar(W, run.car, W.track.startI - 9);
   return run;
@@ -2860,6 +2866,7 @@ function renderFrame(G, dt) {
   const csx = scrX(car.x, car.y), csy = scrY(car.x, car.y);
   _item[n] = -1; _dx[n] = csx; _dy[n] = csy; _key[n] = csy + 3; _ord[n] = n; n++;
   if (G.ghost) { const g = G.ghost; _item[n] = -2; _dx[n] = scrX(g.x, g.y); _dy[n] = scrY(g.x, g.y); _key[n] = _dy[n] + 3; _ord[n] = n; n++; }
+  if (world.ents) for (let i = 0; i < world.ents.length; i++) { const e = world.ents[i], ex = scrX(e.x, e.y), ey = scrY(e.x, e.y); if (ex < -100 || ex > W + 100 || ey < -70 || ey > H + 130) continue; _item[n] = -1000 - i; _dx[n] = ex; _dy[n] = ey; _key[n] = ey + 3; _ord[n] = n; n++; }
   for (let i = 0; i < debris.length; i++) { const d = debris[i]; _item[n] = -3 - i; _dx[n] = scrX(d.x, d.y); _dy[n] = scrY(d.x, d.y); _key[n] = _dy[n]; _ord[n] = n; n++; }
   _ord.length = n;
   _ord.sort((p, q) => _key[p] - _key[q]);
@@ -2869,6 +2876,7 @@ function renderFrame(G, dt) {
     const sx2 = V.shx; sx2.setTransform(1, 0, 0, 1, 0, 0); sx2.clearRect(0, 0, W, H);
     for (let i = 0; i < nObj; i++) { const o = _item[i]; drawBakedShadow(sx2, models[om[o]], _dx[i], _dy[i], world.orot[o] + cam.phi); }
     for (let i = 0; i < debris.length; i++) { const d = debris[i]; drawBakedShadow(sx2, d.m, scrX(d.x, d.y) + d.z * SH_DX, scrY(d.x, d.y) + d.z * SH_DY, d.rot + cam.phi); }
+    for (let i = nObj; i < n; i++) { const o = _item[i]; if (o <= -1000) { const e = world.ents[-1000 - o]; if (e.live) drawStackShadowLive(sx2, e.live, _dx[i], _dy[i], e.a + cam.phi, e.z || 0); else drawBakedShadow(sx2, e.m, _dx[i], _dy[i], e.a + cam.phi); } }
     if (car.sink < 0.2) drawStackShadowLive(sx2, car.model, csx, csy, car.a + cam.phi, car.z);
     ctx.globalAlpha = dark ? 0.16 : (world.stage.weather === 'fog' || world.stage.weather === 'rain' ? 0.2 : 0.3);
     ctx.drawImage(V.sh, 0, 0);
@@ -2895,6 +2903,10 @@ function renderFrame(G, dt) {
       ctx.globalAlpha = 0.42;
       drawStackLive(ctx, g.model, _dx[i], _dy[i], g.a + cam.phi, { outline: false });
       ctx.globalAlpha = 1;
+    } else if (o <= -1000) {
+      const e = world.ents[-1000 - o];
+      if (e.live) drawStackLive(ctx, e.live, _dx[i], _dy[i] - (e.z || 0), e.a + cam.phi, { roll: e.roll || 0, pitch: e.pitch || 0 });
+      else drawBaked(ctx, e.m, _dx[i], _dy[i] - (e.z || 0), e.a + cam.phi);
     } else {
       const d = debris[-3 - o];
       if (d.life < 0.5 && (V.frame & 1)) continue;
@@ -2904,6 +2916,18 @@ function renderFrame(G, dt) {
   drawParticles(ctx);
   // the car shows faintly through whatever stands in front of it
   if (car.sink < 0.2) { ctx.globalAlpha = 0.3; drawStackLive(ctx, car.model, csx, csy - car.z, car.a + cam.phi, { roll: car.roll, pitch: car.pitch, outline: false }); ctx.globalAlpha = 1; }
+  // the flare's smoke column, visible from far off
+  if (world.free && world.free.pillar) {
+    const p = world.free.pillar, px = scrX(p.x, p.y), py = scrY(p.x, p.y) - 14;
+    if (px > -80 && px < W + 80 && py > -20) {
+      for (let k = 0; k < 44; k++) {
+        ctx.globalAlpha = 0.5 * (1 - k / 44);
+        ctx.fillStyle = k % 3 ? '#ff4a30' : '#ff8a50';
+        ctx.beginPath(); ctx.arc(px + Math.sin(G.time * 1.3 + k * 0.5) * (3 + k * 0.9), py - k * 22, 6 + k * 0.9, 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
   // --- light ---
   const tod = world.tod;
   if (tod.amb) {
@@ -2918,10 +2942,23 @@ function renderFrame(G, dt) {
         const r = g[1]; lx.globalAlpha = 0.8; lx.drawImage(gs, _dx[i] - r, _dy[i] - g[2] - r * 0.8, r * 2, r * 1.6);
       }
       lx.globalAlpha = 1;
+      if (world.free) {
+        const fr = world.free;
+        if (fr.beams) {
+          lx.setTransform(cam.a, cam.b, cam.c, cam.d, cam.e, cam.f);
+          for (const b of fr.beams) {
+            const g = lx.createRadialGradient(b.x, b.y, 12, b.x, b.y, b.range);
+            g.addColorStop(0, 'rgba(255,250,228,0.95)'); g.addColorStop(1, 'rgba(255,244,214,0.28)');
+            lx.fillStyle = g; lx.beginPath(); lx.moveTo(b.x, b.y); lx.arc(b.x, b.y, b.range, b.ang - b.half, b.ang + b.half); lx.closePath(); lx.fill();
+          }
+          lx.setTransform(1, 0, 0, 1, 0, 0);
+        }
+        if (fr.pillar) { const gx = scrX(fr.pillar.x, fr.pillar.y), gy = scrY(fr.pillar.x, fr.pillar.y); lx.globalAlpha = 0.9; lx.drawImage(gs, gx - 40, gy - 40, 80, 64); lx.globalAlpha = 1; }
+      }
       // headlights lie on the ground
       const cs = Math.cos(car.a), sn = Math.sin(car.a);
       lx.setTransform(cam.a * cs + cam.c * sn, cam.b * cs + cam.d * sn, -cam.a * sn + cam.c * cs, -cam.b * sn + cam.d * cs, csx, csy);
-      lx.drawImage(coneSprite(), 8, -100);
+      if (!(world.free && world.free.noLights)) lx.drawImage(coneSprite(), 8, -100);
       lx.setTransform(1, 0, 0, 1, 0, 0);
       lx.globalAlpha = 0.55; lx.drawImage(gs, csx - 40, csy - 36, 80, 64); lx.globalAlpha = 1;
       if (car.brk > 0.1) { lx.globalAlpha = 0.5; lx.fillStyle = '#ff3020'; lx.beginPath(); lx.arc(csx - Math.cos(car.a + cam.phi) * 16, csy - Math.sin(car.a + cam.phi) * 16 * SQ, 14, 0, TAU); lx.fill(); lx.globalAlpha = 1; }
@@ -3329,7 +3366,7 @@ function medalCount() { let n = 0, g = 0; for (const s of STAGES) { const b = Sa
 
 // bank a finished run; returns what changed, for the results screen
 function bankRun(run) {
-  if (run.W.stage.free) return bankFree(run);
+  if (run.W.stage.free) return run.W.free.mode !== 'roam' ? bankMode(run) : bankFree(run);
   const stage = run.W.stage, c = stage.country, d = Save.d, t = run.finishT;
   const prev = d.best[stage.id] || null;
   const posBefore = rallyPos(c), seasonBefore = seasonBoard();
@@ -3385,19 +3422,20 @@ function freeDummyTrack() { // the road code needs a track to exist; this one si
   return tr;
 }
 
-function buildFreeWorld(seed) {
-  seed = seed >>> 0;
+function buildFreeWorld(seed, mode) {
+  seed = seed >>> 0; mode = MODES[mode] ? mode : 'roam';
   const rnd = mulberry32(seed ^ 0x9e3779b1), h = rnd() * TAU, D = 4200 + rnd() * 1800;
   const par = D / 95;
-  const stage = { id: 'free', name: 'Free Roam', country: FREE_COUNTRY, tod: 'day', weather: 'clear', blurb: 'No road. Follow the compass.', ci: -1, si: 0, no: -1, script: '', par, free: true };
+  const stage = { id: 'free', name: MODES[mode].name, country: FREE_COUNTRY, tod: mode === 'smuggler' ? 'night' : 'day', weather: 'clear', blurb: MODES[mode].blurb, ci: -1, si: 0, no: -1, script: '', par, free: true };
   const W = {
-    stage, country: FREE_COUNTRY, theme: FREE_THEME, track: freeDummyTrack(), seed: seed & 0xffffff, night: false, tod: TOD.day,
+    stage, country: FREE_COUNTRY, theme: FREE_THEME, track: freeDummyTrack(), seed: seed & 0xffffff, night: mode === 'smuggler', tod: mode === 'smuggler' ? Object.assign({}, TOD.night, { amb: TOD.night.amb.slice() }) : TOD.day,
     chunks: new Map(), chunkQueue: [], rivers: [], models: [], modelIdx: {},
     ox: [], oy: [], orot: [], om: [], ofl: [], or: [], ohx: [], ohy: [],
-    free: { seed, h, D, sx: 0, sy: 0, fx: Math.cos(h) * D, fy: Math.sin(h) * D, par },
+    free: { seed, h, D, sx: 0, sy: 0, fx: Math.cos(h) * D, fy: Math.sin(h) * D, par, mode },
   };
-  W.free.sa = h;
+  W.free.sa = h; modeSetup(W);
   placeScenery(W);
+  modeInit(W);
   return W;
 }
 
@@ -3406,6 +3444,7 @@ const _ft = { sn: 0, mn: 0, depth: 0, surf: 2 };
 function freeTerrain(W, x, y, o) {
   o = o || _ft;
   const f = W.free, s = W.seed;
+  if (f.allSand) { o.sn = 1; o.mn = 0; o.depth = 0; o.surf = SURF.sand; return o; }
   const sn = fbm(x / 380, y / 380, s + 11, 3);
   let mn = fbm(x / 120, y / 120, s + 21, 3);
   const dm = Math.min(Math.hypot(x - f.sx, y - f.sy), Math.hypot(x - f.fx, y - f.fy));
@@ -3422,7 +3461,7 @@ function surfaceAtFree(W, x, y, out) {
   return out;
 }
 
-function freeObstacleNear(W, x, y, r) {
+function freeObstacleNear(W, x, y, r, minR) {
   const GC = W.GC, gx0 = Math.floor((x - r - 40 - W.gx0) / GC), gx1 = Math.floor((x + r + 40 - W.gx0) / GC), gy0 = Math.floor((y - r - 40 - W.gy0) / GC), gy1 = Math.floor((y + r + 40 - W.gy0) / GC);
   for (let gy = gy0; gy <= gy1; gy++) {
     if (gy < 0 || gy >= W.ggh) continue;
@@ -3431,6 +3470,7 @@ function freeObstacleNear(W, x, y, r) {
       const c = gy * W.ggw + gx;
       for (let j = W.gstart[c]; j < W.gstart[c + 1]; j++) {
         const o = W.gitems[j]; if (!(W.ofl[o] & 3) || (W.ofl[o] & OB_GONE)) continue;
+        if (minR && W.or[o] < minR) continue;
         if (Math.hypot(W.ox[o] - x, W.oy[o] - y) < W.or[o] + r) return true;
       }
     }
@@ -3462,6 +3502,7 @@ function freeRespawn(run) {
 // per-tick rules for a free run: finish by driving through the arch, bog down in mud, wait out the 5 seconds
 function freeRunStep(run, dt, fx) {
   const W = run.W, f = W.free, car = run.car;
+  if (f.mode !== 'roam') { modeTick(run, dt, fx); if (run.state !== 'run') return; }
   if (run.stuck) {
     car.vx = car.vy = car.vf = car.vl = car.w = car.speed = 0;
     run.stuck.t -= dt;
@@ -3470,7 +3511,7 @@ function freeRunStep(run, dt, fx) {
   }
   const ux = Math.cos(f.h), uy = Math.sin(f.h), rx = car.x - f.fx, ry = car.y - f.fy, along = rx * ux + ry * uy, lat = -rx * uy + ry * ux;
   car.dist = Math.hypot(rx, ry);
-  if ((run.prevAlong != null && (run.prevAlong < 0) !== (along < 0) && Math.abs(lat) < 36 && car.dist < 140) || car.dist < 12) {
+  if (!f.noFinish && modeCanFinish(run) && ((run.prevAlong != null && (run.prevAlong < 0) !== (along < 0) && Math.abs(lat) < 36 && car.dist < 140) || car.dist < 12)) {
     run.finishT = run.t + run.penalty; run.state = 'done'; run.doneT = 0;
     if (fx) fx.finish(run);
     return;
@@ -3520,15 +3561,15 @@ function freeFences(W, H) {
 function freeScatter(W, H) {
   const f = W.free, rnd = H.rnd, t = {}, ux = Math.cos(f.h), uy = Math.sin(f.h), vx = -uy, vy = ux;
   const arch = (name, x, y) => { H.add(name, x, y, f.h, { force: 1, col: 0 }); for (const sd of [-1, 1]) H.add(null, x + vx * 34.5 * sd, y + vy * 34.5 * sd, 0, { force: 1, col: 3.2 }); };
-  arch('arch_start', f.sx, f.sy); arch('arch_finish', f.fx, f.fy);
+  arch('arch_start', f.sx, f.sy); if (!f.noFinish) arch('arch_finish', f.fx, f.fy);
   // a crowd at the finish
-  for (let k = 0; k < 22; k++) {
+  for (let k = 0; k < (f.noFinish ? 0 : 22); k++) {
     const sd = k % 2 ? 1 : -1, al = -40 + rnd() * 70, lt = sd * (50 + rnd() * 26);
     H.person(f.fx + ux * al + vx * lt, f.fy + uy * al + vy * lt, sd > 0 ? f.h - Math.PI : f.h);
   }
-  for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, al = -34 + (k >> 1) * 34; H.add('hoard' + ((rnd() * 6) | 0), f.fx + ux * al + vx * sd * 44, f.fy + uy * al + vy * sd * 44, f.h + (sd > 0 ? Math.PI : 0), {}); }
+  for (let k = 0; k < (f.noFinish ? 0 : 6); k++) { const sd = k % 2 ? 1 : -1, al = -34 + (k >> 1) * 34; H.add('hoard' + ((rnd() * 6) | 0), f.fx + ux * al + vx * sd * 44, f.fy + uy * al + vy * sd * 44, f.h + (sd > 0 ? Math.PI : 0), {}); }
   for (let k = 0; k < 8; k++) { const sd = k % 2 ? 1 : -1, al = -50 + (k >> 1) * 26; H.add('cone', f.sx + ux * al + vx * sd * 24, f.sy + uy * al + vy * sd * 24, 0, {}); }
-  freeFences(W, H);
+  if (f.mode !== 'surf') freeFences(W, H);
   const SANDY = [['sandrock0', 3], ['sandrock1', 2], ['sandrock2', 1], ['dunegrass', 4], ['agave', 2], ['drybush', 2]];
   const DIRTY = [['redrock0', 4], ['redrock1', 3], ['redrock2', 1.5], ['drybush', 5], ['savgrass', 6], ['agave', 2], ['termite', 1.2], ['acacia0', 1], ['acacia1', 1.2], ['boulder0', 1], ['bale', 0.2]];
   const cell = 30, A0 = -450, A1 = f.D + 450, L = 950;
@@ -3538,15 +3579,16 @@ function freeScatter(W, H) {
     freeTerrain(W, x, y, t);
     if (t.mn > FREE.MUD_T - 0.03) continue;
     const cn = fbm(x / 220, y / 220, W.seed + 41, 2), dens = cn > 0.56 ? 0.46 : cn < 0.36 ? 0.1 : 0.24;
-    if (rnd() > dens) continue;
+    if (rnd() > dens * (f.mode === 'surf' ? 0.35 : 1)) continue;
     H.add(H.pick(t.surf === SURF.sand ? SANDY : DIRTY), x, y, rnd() * TAU, { space: 4 });
   }
   // landmarks
   for (let k = 0, placed = 0; k < 80 && placed < 16; k++) {
     const aa = 250 + rnd() * (f.D - 500), ll = (rnd() < 0.5 ? -1 : 1) * (140 + rnd() * 760), x = ux * aa + vx * ll, y = uy * aa + vy * ll;
     freeTerrain(W, x, y, t); if (t.mn > FREE.MUD_T - 0.05) continue;
-    if (H.add(rnd() < 0.6 ? 'kopje' : 'mesa', x, y, rnd() * TAU, { space: 44 }) >= 0) placed++;
+    if (H.add(rnd() < 0.6 ? 'kopje' : 'mesa', x, y, rnd() * TAU, { space: 44 }) >= 0) { placed++; f.cover.push({ x, y, r: 16 }); }
   }
+  modeScatter(W, H);
 }
 
 function renderFreeChunk(W, cx, cy) {
@@ -3556,7 +3598,7 @@ function renderFreeChunk(W, cx, cy) {
   for (let gy = 0; gy < gn; gy++) for (let gx = 0; gx < gn; gx++) {
     const wx = x0 + gx * G, wy = y0 + gy * G, k = gy * gn + gx;
     hs[k] = (fbm((wx - 9) / 170, (wy - 9) / 170, seed + 1, 3) - fbm((wx + 9) / 170, (wy + 9) / 170, seed + 1, 3)) * 16;
-    freeTerrain(W, wx, wy, t); sn[k] = t.sn; mn[k] = t.mn; pn[k] = fbm(wx / 300, wy / 300, seed + 2, 3);
+    freeTerrain(W, wx, wy, t); hs[k] *= (W.free.shade || 1); sn[k] = t.sn; mn[k] = t.mn; pn[k] = fbm(wx / 300, wy / 300, seed + 2, 3);
   }
   for (let py = 0; py < S; py++) {
     const wy = y0 + py, gyf = py / G, gy = gyf | 0, fy = gyf - gy;
@@ -3619,13 +3661,469 @@ function bankFree(run) {
 }
 function freeUnlocked() { return location.hash === '#free' || Object.keys(Save.d.best).length >= STAGES.length; }
 
+// ==== 67_modes.js ====
+// ---------- Free Roam modes: Smuggler's Run, Dune Surf, Rescue Run, Wild West Heist ----------
+// Each mode is Free Roam's random open country with its own rules. Moving things (train, rival, flare smoke) live in W.ents.
+const MODES = {
+  roam: { name: 'Free Roam', blurb: 'No road. Follow the compass to the arch.', car: 'hopper', tag: 'Open country' },
+  smuggler: { name: "Smuggler's Run", blurb: 'Night. No headlights. Stay out of the searchlights and cross the border before dawn.', car: 'hopper', tag: 'Night · stealth' },
+  surf: { name: 'Dune Surf', blurb: 'Ninety seconds on the dunes. Launch off the ramps, drift, land clean, chain it.', car: 'hopper', tag: 'Score attack' },
+  rescue: { name: 'Rescue Run', blurb: 'Find the red flare, load the patient, then drive them to the hospital without shaking them up.', car: 'tundra', tag: 'Find · carry' },
+  heist: { name: 'Wild West Heist', blurb: 'Pull alongside the train, match its speed and grab the crates. A rival wants them too.', car: 'hopper', tag: 'Chase' },
+};
+const MODE_ORDER = ['roam', 'smuggler', 'surf', 'rescue', 'heist'];
+GLOWS.push(['searchtower', 44, 30]);
+
+// ----- models -----
+def('searchtower', { N: 8, col: 5 }, () => {
+  const v = new Vox(12, 12, 38);
+  for (const p of [[1, 1], [9, 1], [1, 9], [9, 9]]) v.box(p[0], p[1], 0, p[0] + 2, p[1] + 2, 26, 0x4a4a52);
+  v.box(1, 5, 8, 11, 7, 9, 0x3a3a42); v.box(5, 1, 16, 7, 11, 17, 0x3a3a42);
+  v.box(0, 0, 26, 12, 12, 28, 0x5a5a64);
+  v.box(3, 3, 28, 9, 9, 34, 0x34343c); v.box(3, 3, 34, 9, 9, 35, 0x24242a);
+  v.box(8, 4, 29, 9, 8, 33, 0xfff4c8, 2);
+  return v;
+});
+function vRamp(L, Wd, H, gold) {
+  const v = new Vox(L, Wd, H + 1), C = [0xd9b97a, 0xe4c488, 0xedd096, 0xf4dca6], G = [0xe0a030, 0xf0b840, 0xf8cc58, 0xfce078];
+  for (let x = 0; x < L; x++) {
+    const hh = Math.max(1, Math.round(Math.pow(x / (L - 1), 1.15) * H));
+    for (let y = 0; y < Wd; y++) {
+      const edge = Math.min(y, Wd - 1 - y), h2 = Math.min(hh, 1 + Math.floor(edge * 1.3));
+      for (let z = 0; z < h2; z++) {
+        const top = z === h2 - 1, ci = Math.min(3, Math.floor(z / Math.max(1, H) * 4) + (top ? 1 : 0));
+        v.set(x, y, z, gold && (top || z === h2 - 2) && (x % 6 < 3) ? G[Math.min(3, ci)] : C[Math.min(3, ci)]);
+      }
+    }
+  }
+  return v;
+}
+def('dune0', { N: 48, col: 0, grain: 0.05 }, () => vRamp(22, 16, 6, false));
+def('dune1', { N: 48, col: 0, grain: 0.05 }, () => vRamp(30, 20, 9, false));
+def('dune2', { N: 48, col: 0, grain: 0.05 }, () => vRamp(38, 24, 12, true));
+def('flare', { N: 8, col: 1 }, () => { const v = new Vox(6, 6, 16); v.box(2, 2, 0, 4, 4, 11, 0x8a1c14); v.box(1, 1, 11, 5, 5, 14, 0xff4a2a, 2); v.box(2, 2, 14, 4, 4, 16, 0xffd060, 2); return v; });
+def('hospital', { N: 48, col: [20, 14] }, () => {
+  const v = new Vox(44, 30, 20), W = 0xf2efe6, T = 0xd0ccc0;
+  v.box(2, 2, 0, 42, 28, 14, W); v.box(0, 0, 14, 44, 30, 16, T);
+  v.box(14, 2, 0, 30, 3, 8, 0x4a5a6a); v.box(18, 2, 0, 26, 3, 5, 0x2a3440);
+  for (const x of [5, 9, 33, 37]) for (const z of [4, 9]) v.box(x, 2, z, x + 3, 3, z + 2, 0x6a8aa8);
+  v.box(19, 12, 16, 25, 18, 17, 0xd9372e); v.box(21, 10, 16, 23, 20, 17, 0xd9372e); v.box(20, 11, 16, 24, 19, 17, 0xd9372e);
+  return v;
+});
+def('railpiece', { N: 48, col: 0, shadow: false }, () => {
+  const v = new Vox(16, 14, 2);
+  for (const x of [1, 8]) v.box(x, 1, 0, x + 3, 13, 1, 0x5a4028);
+  v.box(0, 3, 1, 16, 4, 2, 0xa8aeb8); v.box(0, 10, 1, 16, 11, 2, 0xa8aeb8);
+  return v;
+});
+function vWagon(crate) {
+  const v = new Vox(32, 14, 17), RED = 0x7a3f2a, RED2 = 0x8a4a32;
+  v.box(0, 1, 2, 32, 13, 3, 0x2a2a30);
+  for (const x of [4, 8, 22, 26]) { v.box(x, 0, 0, x + 3, 1, 3, 0x1a1a20); v.box(x, 13, 0, x + 3, 14, 3, 0x1a1a20); }
+  v.box(1, 2, 3, 31, 12, 11, (x, y, z) => (x % 5 === 0 ? RED2 : RED));
+  v.box(0, 1, 11, 32, 13, 12, 0x5a2e20);
+  if (crate) { v.box(8, 3, 12, 24, 11, 17, 0xc89a3c); v.box(8, 3, 14, 24, 11, 15, 0x8a6a28); v.box(15, 3, 12, 17, 11, 17, 0x8a6a28); v.box(10, 5, 17, 22, 9, 18, 0xe8c050, 2); }
+  return v;
+}
+def('wagon', { N: 96, col: 0 }, () => vWagon(true));
+def('wagon0', { N: 96, col: 0 }, () => vWagon(false));
+def('loco', { N: 96, col: 0 }, () => {
+  const v = new Vox(36, 14, 22);
+  v.box(0, 1, 2, 36, 13, 4, 0x2a2a30);
+  for (const x of [5, 10, 16, 28]) { v.box(x, 0, 0, x + 4, 1, 4, 0x1a1a20); v.box(x, 13, 0, x + 4, 14, 4, 0x1a1a20); }
+  v.box(12, 3, 4, 36, 11, 12, 0x24242a); v.box(34, 4, 5, 36, 10, 11, 0x555560);
+  v.cyl(31, 7, 12, 20, 3, 0x1a1a1e); v.cyl(31, 7, 20, 21, 4, 0x2a2a30);
+  v.box(1, 2, 4, 12, 12, 17, 0x7a2a22); v.box(0, 1, 17, 13, 13, 19, 0x3a1a16); v.box(11, 4, 10, 12, 10, 14, 0xf4e8a0, 2);
+  return v;
+});
+
+// ----- entities (things that move) -----
+function entModel(W, name) { const m = getModel(name, W.night); bakeModel(m, m.Nang); return m; }
+function entAdd(W, e) { e.z = e.z || 0; if (!W.ents) W.ents = []; W.ents.push(e); return e; }
+
+// ----- world setup (before the scenery is placed) -----
+function modeSetup(W) {
+  const f = W.free;
+  f.cover = []; f.beams = null; f.pillar = null; f.ramps = null; f.towers = null; f.track = null; f.train = null; f.rival = null; f.patient = null;
+  if (f.mode === 'surf') { f.allSand = true; f.shade = 2.6; f.noFinish = true; }
+  if (f.mode === 'smuggler') f.noLights = true;
+}
+
+// ----- scenery for the mode, placed with the rest -----
+function modeScatter(W, H) {
+  const f = W.free, md = f.mode, mr = mulberry32((f.seed ^ 0x5bd1e995) >>> 0), ux = Math.cos(f.h), uy = Math.sin(f.h), vx = -uy, vy = ux, t = {};
+  const spot = (a, l, tries) => { // dry ground near a point of the route
+    for (let k = 0; k < (tries || 12); k++) {
+      const aa = a + (mr() - 0.5) * 120 * k / 3, ll = l + (mr() - 0.5) * 100 * k / 3, x = ux * aa + vx * ll, y = uy * aa + vy * ll;
+      freeTerrain(W, x, y, t);
+      if (t.mn > FREE.MUD_T - 0.08) continue;
+      if (Math.hypot(x - f.sx, y - f.sy) < 220 || Math.hypot(x - f.fx, y - f.fy) < 240) continue;
+      return [x, y];
+    }
+    return [ux * a + vx * l, uy * a + vy * l];
+  };
+  if (md === 'smuggler') {
+    f.towers = [];
+    const n = 6;
+    for (let k = 0; k < n; k++) {
+      const a = f.D * (0.13 + 0.74 * (k + 0.2 + mr() * 0.6) / n), l = (k % 2 ? 1 : -1) * (70 + mr() * 250), p = spot(a, l);
+      H.add('searchtower', p[0], p[1], 0, { force: 1, col: 5 });
+      const lat = (p[0] - ux * a) * vx + (p[1] - uy * a) * vy;
+      f.towers.push({ x: p[0], y: p[1], base: f.h + (lat > 0 ? -Math.PI / 2 : Math.PI / 2) + (mr() - 0.5) * 0.6, amp: 0.85 + mr() * 0.4, spd: 0.5 + mr() * 0.35, ph: mr() * TAU, range: 340 + mr() * 90, half: 0.2 });
+    }
+    f.beams = f.towers.map(tw => ({ x: tw.x, y: tw.y, ang: tw.base, range: tw.range, half: tw.half }));
+    for (let k = 0; k < 14; k++) {
+      const a = 250 + mr() * (f.D - 500), l = (mr() < 0.5 ? -1 : 1) * (30 + mr() * 400), p = spot(a, l, 6), nm = mr() < 0.6 ? 'kopje' : 'mesa';
+      if (H.add(nm, p[0], p[1], mr() * TAU, { space: 44 }) >= 0) f.cover.push({ x: p[0], y: p[1], r: 17 });
+    }
+  } else if (md === 'surf') {
+    f.ramps = [];
+    const dim = [[22, 8], [30, 10], [38, 12]];
+    for (let k = 0, tries = 0; k < 34 && tries < 400; tries++) {
+      const gold = k < 5, ang = mr() * TAU, r = gold ? 650 + mr() * 1300 : 200 + Math.sqrt(mr()) * 1800, x = Math.cos(ang) * r, y = Math.sin(ang) * r;
+      if (f.ramps.some(q => Math.hypot(q.x - x, q.y - y) < (gold ? 380 : 120))) continue;
+      const size = gold ? 2 : (mr() < 0.4 ? 1 : 0), face = mr() * TAU;
+      H.add('dune' + size, x, y, face, { force: 1, col: 0 });
+      f.ramps.push({ x, y, a: face, size, gold, used: false, cd: 0, L: dim[size][0], hw: dim[size][1] });
+      k++;
+    }
+  } else if (md === 'rescue') {
+    const a = f.D * (0.38 + mr() * 0.17), l = (mr() < 0.5 ? -1 : 1) * (220 + mr() * 380), p = spot(a, l, 20);
+    f.patient = { x: p[0], y: p[1] };
+    H.add('flare', p[0] + 16, p[1] + 8, 0, { force: 1, col: 1 });
+    f.patientObj = H.person(p[0] - 14, p[1] + 10, mr() * TAU);
+    f.pillar = { x: p[0] + 16, y: p[1] + 8 };
+    H.add('hospital', f.fx + vx * 125, f.fy + vy * 125, f.h + Math.PI / 2, { force: 1 });
+  } else if (md === 'heist') {
+    const a0 = f.D * (0.44 + mr() * 0.12), c = [ux * a0 + vx * (mr() - 0.5) * 200, uy * a0 + vy * (mr() - 0.5) * 200], step = TAU / 48;
+    const ang = Math.round((f.h + Math.PI / 2 + (mr() - 0.5) * 0.6) / step) * step, L = 3000, dx = Math.cos(ang), dy = Math.sin(ang);
+    f.track = { cx: c[0], cy: c[1], ang, dx, dy, L };
+    for (let s = -L / 2; s <= L / 2; s += 16) H.add('railpiece', c[0] + dx * s, c[1] + dy * s, ang, { force: 1, col: 0 });
+  }
+}
+
+// ----- entities and per-run state (after the scenery) -----
+function modeInit(W) {
+  const f = W.free, md = f.mode;
+  W.ents = [];
+  if (md === 'rescue') {
+    const p = f.patient;
+    entAdd(W, { live: carModel('pikku', 1), x: p.x + 20, y: p.y - 12, a: 2.4, roll: 0.18, pitch: 0.06, kind: 'wreck' });
+  } else if (md === 'heist') {
+    const T = f.track, mr = mulberry32((f.seed ^ 0x2545f491) >>> 0), GAP = 36;
+    const mFull = entModel(W, 'wagon'), mEmpty = entModel(W, 'wagon0'), mLoco = entModel(W, 'loco');
+    f.train = { s: (mr() - 0.5) * T.L * 0.5, v: 90, GAP, mFull, mEmpty, ents: [] };
+    f.train.ents.push(entAdd(W, { m: mLoco, x: 0, y: 0, a: T.ang, kind: 'loco' }));
+    for (let i = 1; i <= 5; i++) f.train.ents.push(entAdd(W, { m: mFull, x: 0, y: 0, a: T.ang, kind: 'wagon' }));
+    trainPlace(f);
+    const ux = Math.cos(f.h), uy = Math.sin(f.h);
+    f.rival = { e: entAdd(W, { live: carModel('hopper', 2), x: f.sx - ux * 430 - uy * 60, y: f.sy - uy * 430 + ux * 60, a: f.h, kind: 'rival', roll: 0, pitch: 0 }), v: 0, t: 0, crates: 0, grab: 0, stun: 0 };
+  }
+}
+function trainPlace(f) {
+  const T = f.train, tr = f.track;
+  for (let i = 0; i < T.ents.length; i++) { const e = T.ents[i], sp = T.s - i * T.GAP; e.x = tr.cx + tr.dx * sp; e.y = tr.cy + tr.dy * sp; e.a = tr.ang; }
+}
+function modeRunInit(W) {
+  const f = W.free;
+  switch (f.mode) {
+    case 'smuggler': return { spot: 0, seen: false, caught: 0, grace: 0, limit: f.par * 2.4 + 25 };
+    case 'surf': return { score: 0, pend: 0, mult: 1, comboT: 0, airT: 0, wasAir: false, lim: 90, gold: 0, jumps: 0, text: '', textT: 0, lastHits: 0, drift: 0, dpend: 0, dgap: 0, bestChain: 0, bigAir: 0, launchGold: null, wipeouts: 0 };
+    case 'rescue': return { phase: 'find', hold: 0, hp: 100, wasAir: false, lastVz: 0, lastHits: 0, lastStuck: 0, yellT: 0, tFound: 0 };
+    case 'heist': return { crates: 0, need: 4, taken: [false, false, false, false, false, false], grab: [0, 0, 0, 0, 0, 0], gb: 0, stolen: 0, rivalCd: 0, bumpT: 0, lastHits: 0, rgrab: 0, retaken: 0, rivalGot: 0 };
+  }
+  return null;
+}
+
+// ----- rules -----
+function modeEnd(run, fx, fail) {
+  run.fail = fail || null; run.finishT = run.t + run.penalty; run.state = 'done'; run.doneT = 0;
+  if (fx) fx.finish(run);
+}
+function modeCanFinish(run) {
+  const f = run.W.free, m = run.m;
+  switch (f.mode) {
+    case 'surf': return false;
+    case 'rescue': return m.phase === 'carry';
+    case 'heist': return m.crates >= m.need;
+  }
+  return true;
+}
+function inBeam(f, b, car) {
+  const dx = car.x - b.x, dy = car.y - b.y, d = Math.hypot(dx, dy);
+  if (d > b.range) return false;
+  if (Math.abs(angDiff(Math.atan2(dy, dx), b.ang)) > b.half) return false;
+  for (const c of f.cover) { // a rock between the lamp and the car throws a shadow
+    const L2 = dx * dx + dy * dy, u = ((c.x - b.x) * dx + (c.y - b.y) * dy) / L2;
+    if (u < 0.05 || u > 0.97) continue;
+    const px = b.x + dx * u - c.x, py = b.y + dy * u - c.y;
+    if (px * px + py * py < c.r * c.r) return false;
+  }
+  return true;
+}
+function surfTrick(m, label, pts) { m.pend += pts; m.mult = Math.min(6, m.mult + 0.5); m.comboT = 3.5; m.text = label + ' +' + pts; m.textT = 1.7; m.bestChain = Math.max(m.bestChain, Math.round(m.pend * m.mult)); }
+function surfBank(m) {
+  const got = Math.round(m.pend * m.mult);
+  if (got > 0) { m.score += got; m.text = 'Banked +' + got; m.textT = 1.6; }
+  m.pend = 0; m.mult = 1; m.comboT = 0;
+}
+function trainSolid(f, x, y, pad) { // inside a wagon? returns [wagon entity, local along, local across]
+  const T = f.train, tr = f.track;
+  for (const e of T.ents) {
+    const rx = x - e.x, ry = y - e.y, lu = rx * tr.dx + ry * tr.dy, lv = -rx * tr.dy + ry * tr.dx;
+    if (Math.abs(lu) < 19 + pad && Math.abs(lv) < 10 + pad) return [e, lu, lv];
+  }
+  return null;
+}
+
+function modeTick(run, dt, fx) {
+  const W = run.W, f = W.free, m = run.m, car = run.car;
+  if (!m) return;
+  switch (f.mode) {
+    case 'smuggler': {
+      const t = run.t;
+      for (let i = 0; i < f.towers.length; i++) { const tw = f.towers[i]; f.beams[i].ang = tw.base + Math.sin(t * tw.spd + tw.ph) * tw.amp; }
+      const fr = clamp((t - m.limit * 0.55) / (m.limit * 0.45), 0, 1), A = W.tod.amb;
+      A[0] = lerp(84, 214, fr); A[1] = lerp(92, 176, fr); A[2] = lerp(150, 150, fr); W.tod.dark = 1 - 0.55 * fr;
+      let seen = false;
+      if (!run.stuck && m.grace <= 0) for (const b of f.beams) if (inBeam(f, b, car)) { seen = true; break; }
+      m.grace = Math.max(0, m.grace - dt); m.seen = seen;
+      if (seen) m.spot += (car.speed < 25 ? 0.3 : 0.9) * dt; else m.spot = Math.max(0, m.spot - 0.35 * dt);
+      if (m.spot >= 1) { m.spot = 0; m.caught++; run.penalty += 12; run.stuck = { t: 3, why: 'Caught', hud: 'Caught' }; m.grace = 7; if (fx) fx.msg('Spotted! +12s'); }
+      if (t > m.limit) modeEnd(run, fx, 'Dawn broke');
+      break;
+    }
+    case 'surf': {
+      const sp = car.spec;
+      for (const r of f.ramps) {
+        r.cd -= dt;
+        if (car.air || r.cd > 0) continue;
+        const rx = car.x - r.x, ry = car.y - r.y, c = Math.cos(r.a), s = Math.sin(r.a), lx = rx * c + ry * s, ly = -rx * s + ry * c;
+        if (Math.abs(ly) < r.hw && lx > r.L / 2 - 7 && lx < r.L / 2 + 8 && car.vf > 55 && Math.abs(angDiff(car.a, r.a)) < 1.0) {
+          car.air = true; car.z = 0.1; car.vz = clamp(car.vf * [1.1, 1.5, 2.0][r.size] * (sp.buggy ? 1.1 : 1), 90, 330);
+          r.cd = 1.4; m.airT = 0; m.jumps++; m.launchGold = r.gold && !r.used ? r : null;
+          if (fx) fx.jump(car);
+          break;
+        }
+      }
+      if (car.air) { m.airT += dt; m.wasAir = true; }
+      else if (m.wasAir) {
+        m.wasAir = false;
+        const clean = Math.abs(car.vl) < 45;
+        let pts = Math.round(m.airT * 230), label = 'Air';
+        if (m.airT > 1.1) { pts += 250; label = 'Big air'; m.bigAir++; }
+        if (m.launchGold) { pts += 500; label = 'Golden ramp'; m.launchGold.used = true; m.gold++; }
+        m.launchGold = null;
+        if (!clean) { pts = Math.round(pts * 0.4); label = 'Sloppy ' + label.toLowerCase(); }
+        if (pts > 20) surfTrick(m, label, pts);
+      }
+      // drifting
+      if (!car.air && car.slip > 45 && car.speed > 60) { m.drift += dt; m.dgap = 0; m.dpend += 70 * dt; }
+      else if (m.drift > 0 || m.dpend > 0) {
+        m.dgap += dt;
+        if (m.dgap > 0.3) { if (m.drift >= 0.8) surfTrick(m, 'Drift', Math.round(m.dpend)); m.drift = 0; m.dpend = 0; m.dgap = 0; }
+      }
+      if (run.hits > m.lastHits) { m.lastHits = run.hits; if (m.pend > 0) { m.text = 'Wipeout!'; m.textT = 1.6; m.wipeouts++; m.pend = 0; m.mult = 1; m.comboT = 0; } }
+      if (m.comboT > 0) { m.comboT -= dt; if (m.comboT <= 0) surfBank(m); }
+      m.textT = Math.max(0, m.textT - dt);
+      if (Math.hypot(car.x, car.y) > 2700) { car.x *= 0.72; car.y *= 0.72; const p = freeSafeSpot(W, car.x, car.y); car.x = p[0]; car.y = p[1]; car.vx = car.vy = car.vf = 0; if (fx) fx.msg('Stay on the dunes'); }
+      if (run.t >= m.lim) { surfBank(m); modeEnd(run, fx, null); }
+      break;
+    }
+    case 'rescue': {
+      m.yellT = Math.max(0, m.yellT - dt);
+      if (m.phase === 'find') {
+        const p = f.patient, d = Math.hypot(car.x - p.x, car.y - p.y);
+        if (d < 48 && car.speed < 35) m.hold += dt; else m.hold = Math.max(0, m.hold - dt);
+        if (m.hold >= 1) {
+          m.phase = 'carry'; m.tFound = run.t; f.pillar = null; m.lastHits = run.hits; m.lastStuck = run.stuckN;
+          if (f.patientObj != null && f.patientObj >= 0) W.ofl[f.patientObj] |= OB_GONE;
+          if (fx) fx.msg('Patient on board. To the hospital.');
+        }
+      } else {
+        m.hp -= 0.32 * dt;
+        car.w *= 1 - 0.9 * dt; car.vx *= 1 - 0.08 * dt; car.vy *= 1 - 0.08 * dt; // a heavy, careful load
+        if (car.air) { m.wasAir = true; if (m.yellT <= 0 && car.z > 10) { if (fx) fx.msg('"Whoa!!"'); m.yellT = 2.5; } m.lastVz = car.vz; }
+        else if (m.wasAir) { m.wasAir = false; m.hp -= 3 + clamp(-m.lastVz / 110, 0, 2) * 5; }
+        if (run.hits > m.lastHits) { m.lastHits = run.hits; m.hp -= 5; if (fx) fx.msg('Ouch! Easy now'); }
+        if (run.stuckN > m.lastStuck) { m.lastStuck = run.stuckN; m.hp -= 6; }
+        if (m.hp <= 0) { m.hp = 0; modeEnd(run, fx, 'Too late'); }
+      }
+      break;
+    }
+    case 'heist': {
+      const T = f.train, tr = f.track;
+      T.v = 88 + Math.min(m.crates, 4) * 16;
+      T.s += T.v * dt;
+      if (T.s - (T.ents.length - 1) * T.GAP > tr.L / 2) T.s = -tr.L / 2 - 10;
+      trainPlace(f);
+      m.rivalCd = Math.max(0, m.rivalCd - dt); m.bumpT = Math.max(0, m.bumpT - dt);
+      let gb = 0;
+      for (let i = 0; i < T.ents.length; i++) {
+        const e = T.ents[i], rx = car.x - e.x, ry = car.y - e.y, lu = rx * tr.dx + ry * tr.dy, lv = -rx * tr.dy + ry * tr.dx;
+        if (Math.abs(lu) < 19 && Math.abs(lv) < 11 && !car.air) { // the train is solid
+          const sd = lv >= 0 ? 1 : -1;
+          car.x = e.x + tr.dx * lu - tr.dy * sd * 11.5; car.y = e.y + tr.dy * lu + tr.dx * sd * 11.5;
+          car.vx = car.vx * 0.45 + tr.dx * T.v * 0.5; car.vy = car.vy * 0.45 + tr.dy * T.v * 0.5;
+          if (m.bumpT <= 0) { m.bumpT = 0.6; run.hits++; if (fx) fx.msg('Mind the train'); }
+        }
+        if (i >= 1 && !m.taken[i]) {
+          if (Math.abs(lu) < 22 && Math.abs(lv) > 9 && Math.abs(lv) < 34) {
+            const rel = Math.hypot(car.vx - tr.dx * T.v, car.vy - tr.dy * T.v);
+            if (rel < 60) m.grab[i] += dt; else m.grab[i] = Math.max(0, m.grab[i] - 2 * dt);
+            if (m.grab[i] >= 0.7) {
+              m.taken[i] = true; m.crates++; m.grab[i] = 0; e.m = T.mEmpty;
+              Audio2.chime(); if (fx) fx.msg('Crate ' + m.crates + ' of ' + m.need + (m.crates >= m.need ? ' · run for the hideout' : ''));
+            }
+          } else m.grab[i] = Math.max(0, m.grab[i] - 2 * dt);
+          gb = Math.max(gb, m.grab[i] / 0.7);
+        }
+      }
+      m.gb = gb;
+      // the rival: raids the train when nobody holds a crate, hunts you when you do, runs when it holds one
+      const R = f.rival, re = R.e;
+      let ra = re.a, step = 0, tgtV = 0, des = ra, rgb = 0;
+      const dxp = car.x - re.x, dyp = car.y - re.y, dist = Math.hypot(dxp, dyp), rc = Math.cos(ra), rs = Math.sin(ra);
+      R.stun = Math.max(0, R.stun - dt);
+      if (run.state === 'run' && (R.on || (R.on = Math.hypot(car.x - f.sx, car.y - f.sy) > 300))) {
+        if (R.stun > 0) { des = ra; tgtV = 35; }
+        else if (R.crates > 0) { // running with the loot
+          des = Math.atan2(-dyp, -dxp) + Math.sin(run.t * 0.8) * 0.5;
+          tgtV = 112 + R.crates * 6 - (dist > 520 ? 35 : 0) + (Math.sin(run.t * 0.6) > 0.85 ? 30 : 0);
+          if (Math.hypot(re.x - tr.cx, re.y - tr.cy) > 2400) des = Math.atan2(tr.cy - re.y, tr.cx - re.x); // stay on the map
+        } else if (m.crates > 0) { // you hold a crate: go after it
+          des = Math.atan2(car.y + car.vy * 0.4 - re.y, car.x + car.vx * 0.4 - re.x);
+          tgtV = 105 + m.crates * 22 + (dist > 450 ? 70 : 0);
+        } else { // raid the train
+          let best = -1, bd = 1e18;
+          for (let i = 1; i < T.ents.length; i++) if (!m.taken[i]) { const d2 = Math.hypot(T.ents[i].x - re.x, T.ents[i].y - re.y); if (d2 < bd) { bd = d2; best = i; } }
+          if (best >= 0) {
+            const w = T.ents[best], rx = re.x - w.x, ry = re.y - w.y, lu = rx * tr.dx + ry * tr.dy, lv = -rx * tr.dy + ry * tr.dx, side = lv >= 0 ? 1 : -1;
+            const tx = w.x - tr.dy * side * 24 + tr.dx * T.v * 0.4, ty = w.y + tr.dx * side * 24 + tr.dy * T.v * 0.4, dd = Math.hypot(tx - re.x, ty - re.y);
+            des = Math.atan2(ty - re.y, tx - re.x); tgtV = dd > 90 ? 150 : T.v + dd * 0.6;
+            const rel = Math.hypot(rc * R.v - tr.dx * T.v, rs * R.v - tr.dy * T.v);
+            if (Math.abs(lu) < 22 && Math.abs(lv) > 9 && Math.abs(lv) < 36 && rel < 60) R.grab += dt; else R.grab = Math.max(0, R.grab - 2 * dt);
+            if (R.grab >= 1.3) { R.grab = 0; m.taken[best] = true; w.m = T.mEmpty; R.crates++; m.rivalGot++; if (fx) fx.msg('The rival grabbed a crate! Chase it down'); }
+          } else { des = Math.atan2(dyp, dxp); tgtV = 100; }
+        }
+        if (R.avoid > 0) { R.avoid -= dt; des += R.side * 1.3; } // something is in the way: go round it
+        step = clamp(angDiff(des, ra), -3.2 * dt, 3.2 * dt); ra += step;
+        R.v += (tgtV - R.v) * Math.min(1, 2.5 * dt);
+        const nx = re.x + Math.cos(ra) * R.v * dt, ny = re.y + Math.sin(ra) * R.v * dt;
+        if (freeObstacleNear(W, nx, ny, 6, 10) || trainSolid(f, nx, ny, 6)) { if (!(R.avoid > 0)) R.side = R.side || (Math.random() < 0.5 ? -1 : 1); R.avoid = 0.7; R.v *= 0.985; }
+        else { re.x = nx; re.y = ny; if (!(R.avoid > 0)) R.side = 0; }
+        re.a = ra; re.roll += (clamp(step / dt * 0.06, -0.2, 0.2) - re.roll) * Math.min(1, 8 * dt);
+        // you against the rival
+        const rvx = Math.cos(ra) * R.v, rvy = Math.sin(ra) * R.v, d = Math.hypot(re.x - car.x, re.y - car.y);
+        if (R.crates > 0 && d < 70) { // pull alongside it and match its speed to take what it holds
+          const px = car.x - re.x, py = car.y - re.y, pu = px * Math.cos(ra) + py * Math.sin(ra), pv = -px * Math.sin(ra) + py * Math.cos(ra), rel = Math.hypot(car.vx - rvx, car.vy - rvy);
+          if (Math.abs(pu) < 26 && Math.abs(pv) > 7 && Math.abs(pv) < 38 && rel < 55) m.rgrab += dt; else m.rgrab = Math.max(0, m.rgrab - 2 * dt);
+          if (m.rgrab >= 0.8) { m.rgrab = 0; m.crates += R.crates; m.retaken += R.crates; R.crates = 0; R.stun = 3; Audio2.chime(); if (fx) fx.msg('Took the loot back · ' + m.crates + ' of ' + m.need); }
+          rgb = m.rgrab / 0.8;
+        } else m.rgrab = Math.max(0, m.rgrab - 2 * dt);
+        if (d < 22 && m.rivalCd <= 0) {
+          const ux = (re.x - car.x) / (d || 1), uy = (re.y - car.y) / (d || 1), closing = (car.vx - rvx) * ux + (car.vy - rvy) * uy;
+          if (R.crates > 0) { // you slam into it
+            if (closing > 35) { m.rivalCd = 1.5; R.crates--; m.crates++; m.retaken++; R.stun = 2.2; R.v *= 0.3; re.x += ux * 10; re.y += uy * 10; car.vx *= 0.8; car.vy *= 0.8; Audio2.crash(0.6); if (fx) fx.msg('Rammed it! Crate taken · ' + m.crates + ' of ' + m.need); }
+          } else { // it reaches you first
+            m.rivalCd = 3.5; car.vx *= 0.75; car.vy *= 0.75;
+            if (m.crates > 0) { m.crates--; R.crates++; m.stolen++; m.rivalGot++; R.stun = 0; if (fx) fx.msg('The rival stole a crate! Ram it back'); }
+            else { run.hits++; R.stun = 1.5; if (fx) fx.msg('Rival rammed you'); }
+          }
+        }
+      }
+      m.gb = Math.max(m.gb, rgb);
+      break;
+    }
+  }
+}
+
+// ----- what the compass points at -----
+function freeTarget(run) {
+  const f = run.W.free, m = run.m, car = run.car;
+  switch (f.mode) {
+    case 'surf': {
+      let best = null, bd = 1e18;
+      for (const r of f.ramps) if (r.gold && !r.used) { const d = Math.hypot(r.x - car.x, r.y - car.y); if (d < bd) { bd = d; best = r; } }
+      return best ? { x: best.x, y: best.y, col: '#ffcf3a' } : null;
+    }
+    case 'rescue': return m.phase === 'find' ? { x: f.patient.x, y: f.patient.y, col: '#ffcf3a' } : { x: f.fx, y: f.fy, col: '#ff5a1f' };
+    case 'heist': {
+      if (m.crates >= m.need) return { x: f.fx, y: f.fy, col: '#ff5a1f' };
+      if (f.rival.crates > 0) return { x: f.rival.e.x, y: f.rival.e.y, col: '#ffcf3a' };
+      let best = null, bd = 1e18;
+      f.train.ents.forEach((e, i) => { if (i >= 1 && !m.taken[i]) { const d = Math.hypot(e.x - car.x, e.y - car.y); if (d < bd) { bd = d; best = e; } } });
+      return best ? { x: best.x, y: best.y, col: '#ffcf3a' } : { x: f.fx, y: f.fy, col: '#ff5a1f' };
+    }
+  }
+  return { x: f.fx, y: f.fy, col: '#ff5a1f' };
+}
+
+// ----- HUD for the mode (HTML string) -----
+const fmtClock = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const fmBar = (label, pct, col) => '<div class="fb"><span>' + label + '</span><i><b style="width:' + clamp(pct, 0, 100).toFixed(0) + '%;background:' + col + '"></b></i></div>';
+function modeHud(run) {
+  const f = run.W.free, m = run.m;
+  if (!m || run.state === 'done') return '';
+  switch (f.mode) {
+    case 'smuggler': return fmBar(m.grace > 0 && !m.seen && m.spot === 0 ? 'Lying low' : m.seen ? 'SPOTTED' : 'Hidden', m.spot * 100, m.spot > 0.6 ? '#ff3b30' : '#ffcf3a') + '<div class="fl">Dawn in ' + fmtClock(m.limit - run.t) + (m.caught ? ' · caught ' + m.caught + '×' : '') + '</div>';
+    case 'surf': return '<div class="fbig">' + fmNum(m.score) + '</div><div class="fl">' + (m.pend > 0 ? 'Chain ' + m.pend + ' × ' + m.mult.toFixed(1) : 'Find a ramp') + '</div>' + (m.textT > 0 ? '<div class="ft">' + m.text + '</div>' : '');
+    case 'rescue': return '<div class="fl">' + (m.phase === 'find' ? 'Find the red flare' + (m.hold > 0 ? ' · loading…' : '') : 'To the hospital') + '</div>' + (m.phase === 'carry' ? fmBar('Patient', m.hp, m.hp < 35 ? '#ff3b30' : m.hp < 65 ? '#ffcf3a' : '#3ddc84') : '');
+    case 'heist': return '<div class="fbig">' + m.crates + '<small>/' + m.need + '</small></div><div class="fl">' + (m.crates >= m.need ? 'Run for the hideout' : f.rival.crates > 0 ? 'The rival has ' + f.rival.crates + ' · ram it or pull alongside' : 'Match speed alongside a wagon or the rival') + '</div>' + (m.gb > 0 ? fmBar('Grabbing', m.gb * 100, '#ffcf3a') : '');
+  }
+  return '';
+}
+
+// ----- what a finished run earns -----
+function bankMode(run) {
+  const d = Save.d, f = run.W.free, m = run.m, md = f.mode, M = MODES[md];
+  if (!d.fm) d.fm = {};
+  const rec = d.fm[md] || (d.fm[md] = { runs: 0, best: 0 });
+  const out = { free: true, mode: md, title: M.name, t: run.finishT, pay: [], credits: 0, chips: [], big: '', fail: run.fail, newBest: false, stuck: run.stuckN };
+  const add = (label, n) => { if (n > 0) { out.pay.push([label, n]); out.credits += n; } };
+  const chip = (txt, cls) => out.chips.push([txt, cls || '']);
+  const ok = !run.fail;
+  if (md === 'surf') {
+    out.big = fmNum(m.score);
+    chip(m.jumps + (m.jumps === 1 ? ' jump' : ' jumps')); if (m.gold) chip(m.gold + ' golden', 'gold'); if (m.bigAir) chip(m.bigAir + ' big air'); chip('Best chain ' + fmNum(m.bestChain));
+    add('Score payout', Math.min(600, Math.round(m.score / 20)));
+    if (m.score > rec.best) { out.newBest = rec.best > 0; if (rec.best > 0) add('New best score', 100); rec.best = m.score; chip('Best score yet', 'good'); }
+    if (!m.wipeouts) add('No wipeouts', 60);
+  } else {
+    out.big = ok ? fmtTime(run.finishT) : (run.fail || 'Failed');
+    if (!ok) chip(run.fail, 'bad');
+    if (md === 'smuggler') {
+      chip(m.caught ? 'Caught ' + m.caught + (m.caught > 1 ? ' times' : ' time') : 'Never spotted', m.caught ? 'bad' : 'good');
+      if (ok) { add('Crossed the border', 200); if (!m.caught) add('Never spotted', 150); if (run.t < m.limit * 0.6) add('Well before dawn', 100); }
+    } else if (md === 'rescue') {
+      if (m.phase === 'carry') chip('Patient ' + Math.round(m.hp) + '%', m.hp >= 70 ? 'good' : m.hp >= 40 ? '' : 'bad');
+      if (ok) { add('Patient delivered', 200); if (m.hp >= 75) add('Smooth ride', 150); else if (m.hp >= 40) add('Safe arrival', 80); if (!run.stuckN) add('Never stuck', 50); }
+    } else if (md === 'heist') {
+      chip(m.crates + ' crates'); chip(m.rivalGot ? 'Rival got ' + m.rivalGot : 'Rival never got one', m.rivalGot ? '' : 'good'); if (m.retaken) chip('Took back ' + m.retaken, 'good');
+      if (ok) { add('Reached the hideout', 200); if (m.crates >= 5) add('Full haul', 100); if (!m.rivalGot) add('Rival left empty-handed', 100); if (m.retaken) add('Took the loot back', 75); }
+    }
+    if (ok && (!rec.best || run.finishT < rec.best)) { out.newBest = rec.best > 0; rec.best = run.finishT; chip('Fastest run yet', 'good'); }
+  }
+  rec.runs++; d.credits += out.credits;
+  d.stats.runs++; d.stats.air += run.airT; d.stats.hits += run.hits; d.stats.time += run.finishT;
+  Save.store();
+  return out;
+}
+function modeBestText(md) {
+  const r = Save.d.fm && Save.d.fm[md];
+  if (md === 'roam') { const b = Save.d.free && Save.d.free.bestSpeed; return b && b > 0 ? 'Runs ' + Save.d.free.runs : 'Not played'; }
+  if (!r || !r.best) return 'Not played';
+  return md === 'surf' ? 'Best ' + fmNum(r.best) + ' pts' : 'Best ' + fmtTime(r.best);
+}
+const fmNum = (n) => Math.round(n).toLocaleString('en-GB');
+
 // ==== 70_ui.js ====
 // ---------- menus, HUD, input ----------
 const UI = (() => {
   const $ = (id) => document.getElementById(id);
   const U = {};
   let screen = '', touchMode = false, results = null, curCountry = 0, garageIdx = 0, garageFrom = 'title', settingsFrom = 'title', ang = 0;
-  let noteIdx = 0, saidTo = -1, voiced = -1, noteKey = '', countT = 0, toastT = 0, deltaT = 0, surfT = 0, lastSurf = -1, mapBase = null, mapT = 0, lastStage = null, confirmReset = false;
+  let noteIdx = 0, saidTo = -1, voiced = -1, noteKey = '', countT = 0, toastT = 0, deltaT = 0, surfT = 0, lastSurf = -1, mapBase = null, mapT = 0, lastStage = null, confirmReset = false, fmHtml = '';
   const keys = {}, tb = { left: 0, right: 0, brake: 0, gas: 0, hb: 0 };
   let kbUsed = false; // once the keyboard is used, the up arrow is the gas (no auto-accelerate)
   const set = () => Save.d.set;
@@ -3694,8 +4192,23 @@ const UI = (() => {
       return '<section class="screen clear" id="s-title"><div class="logo"><h1>Dustline</h1><div class="dust"><i></i><i></i><i></i><i></i><span class="plate">RALLY</span></div>' +
         '<p>Seven countries, twenty-one stages, six cars. Every tree, house and car is a stack of flat pixel slices.</p></div>' +
         '<div class="tmenu"><button class="btn go" data-a="drive" data-v="' + ns.id + '">' + (drove ? 'Continue' : 'Start rally') + '<small>SS' + (ns.si + 1) + ' ' + ns.name + ' · ' + ns.country.name + '</small></button>' +
-        '<div class="row"><button class="btn sm" data-a="rallies">Rallies</button><button class="btn sm" data-a="garage">Garage</button><button class="btn sm" data-a="settings">Settings</button><button class="btn sm" data-a="' + (freeUnlocked() ? 'freeroam' : 'freelocked') + '">Free Roam</button></div>' +
+        '<div class="row"><button class="btn sm" data-a="rallies">Rallies</button><button class="btn sm" data-a="garage">Garage</button><button class="btn sm" data-a="settings">Settings</button><button class="btn sm" data-a="' + (freeUnlocked() ? 'modes' : 'freelocked') + '">Modes</button></div>' +
         '<div class="tstat"><span><b>' + drove + '</b>/21 stages</span><span><b>' + mc.n + '</b> medals</span><span><b>' + fmtCr(Save.d.credits) + '</b> credits</span>' + (Save.ok ? '' : '<span style="color:var(--bad)">This browser is blocking saves</span>') + '</div></div></section>';
+    },
+    modes() {
+      const BANDS = { roam: ['#c27a4a', '#e4c488', '#3f8478'], smuggler: ['#1c2038', '#5a6aa8', '#fff4c8'], surf: ['#e4c488', '#f0b840', '#d08a56'], rescue: ['#d9372e', '#f2efe6', '#d9372e'], heist: ['#7a3f2a', '#c89a3c', '#2a2a30'] };
+      let h = '<section class="screen">' + bar('Free modes', 'title') + '<div class="scroll"><div class="wrap"><div class="rgrid">';
+      MODE_ORDER.forEach((id, i) => {
+        const M = MODES[id];
+        h += '<button class="plate rally" data-a="freemode" data-v="' + id + '"><div class="band">' + BANDS[id].map(c => '<i style="background:' + c + '"></i>').join('') + '</div><div class="in"><div class="no">' + (i + 1) + '</div><div class="nm"><b>' + M.name + '</b><span>' + M.blurb + '</span></div><div class="rt"><div class="pos">' + modeBestText(id) + '</div></div></div></button>';
+      });
+      return h + '</div></div></div></section>';
+    },
+    modeResults(o) {
+      const chips = o.chips.map(c => '<span class="chip ' + (c[1] || '') + '">' + c[0] + '</span>').join('');
+      return '<section class="screen"><div class="scroll"><div class="wrap"><div class="plate rtime"><div class="big">' + o.big + '</div><div class="sub"><span class="chip">' + o.title + '</span>' + chips + '</div></div>' +
+        '<div class="panel pay"><h3 class="pix" style="color:var(--mute);margin:0 0 4px;font-weight:400">Prize money</h3>' + (o.pay.length ? o.pay.map(p => '<div><span>' + p[0] + '</span><span class="num">+' + fmtCr(p[1]) + '</span></div>').join('') + '<div><span>Total</span><span class="num">+' + fmtCr(o.credits) + ' CR</span></div>' : '<div><span>Nothing this time</span><span class="num">+0</span></div>') + '</div>' +
+        '<div class="acts"><button class="btn go" data-a="freemode" data-v="' + o.mode + '">New map</button><button class="btn" data-a="freeretry">Retry this map</button><button class="btn" data-a="modes">Modes</button></div></div></div></section>';
     },
     rallies() {
       const sb = seasonBoard();
@@ -3772,7 +4285,7 @@ const UI = (() => {
     },
     pause() {
       const st = G.W.stage;
-      return '<section class="screen"><div class="panel dlg"><span class="pix" style="color:var(--hot)">' + (st.free ? 'FREE ROAM' : 'SS' + (st.si + 1) + ' ' + st.name) + '</span><h2>Paused</h2><button class="btn go" data-a="resume">Resume</button><button class="btn" data-a="restart">' + (st.free ? 'Restart this map' : 'Restart stage') + '</button><button class="btn" data-a="settings" data-v="pause">Settings</button><button class="btn" data-a="quit">Leave stage</button></div></section>';
+      return '<section class="screen"><div class="panel dlg"><span class="pix" style="color:var(--hot)">' + (st.free ? st.name.toUpperCase() : 'SS' + (st.si + 1) + ' ' + st.name) + '</span><h2>Paused</h2><button class="btn go" data-a="resume">Resume</button><button class="btn" data-a="restart">' + (st.free ? 'Restart this map' : 'Restart stage') + '</button><button class="btn" data-a="settings" data-v="pause">Settings</button><button class="btn" data-a="quit">Leave stage</button></div></section>';
     },
     freeResults(o) {
       const st = G.W.stage, mt = medalTimes(st);
@@ -3783,7 +4296,7 @@ const UI = (() => {
         '<div class="acts"><button class="btn go" data-a="freeroam">New map</button><button class="btn" data-a="freeretry">Retry this map</button><button class="btn" data-a="quit">Menu</button></div></div></div></section>';
     },
     results(o) {
-      if (o.free) return SCREENS.freeResults(o);
+      if (o.free) return o.mode && o.mode !== 'roam' ? SCREENS.modeResults(o) : SCREENS.freeResults(o);
       const st = G.W.stage, c = st.country, mt = medalTimes(st);
       const medalChip = o.medal ? '<span class="chip ' + ['', 'bronze', 'silver', 'gold'][o.medal] + '">' + MEDAL_NAMES[o.medal] + ' medal</span>' : '<span class="chip">No medal · bronze is ' + fmtTime(mt[0]) + '</span>';
       const delta = o.prev == null ? '<span class="chip good">First time set</span>' : o.newBest ? '<span class="chip good">New best ' + fmtDelta(o.t - o.prev) + '</span>' : '<span class="chip bad">' + fmtDelta(o.t - o.prev) + ' off your best</span>';
@@ -3851,11 +4364,13 @@ const UI = (() => {
       case 'go': Save.d.seen.help = 1; Save.store(); startStage(v); break;
       case 'resume': resume(); break;
       case 'pause': if (settingsFrom === 'pause') { show('pause'); } break;
-      case 'restart': if (G.W.stage.free) startFree(freeSeed); else startStage(G.W.stage.id); break;
-      case 'quit': if (G.W.stage.free) show('title'); else show('rally', G.W.stage.ci); break;
-      case 'freeroam': Audio2.click(); startFree(); break;
-      case 'freeretry': startFree(freeSeed); break;
-      case 'freelocked': toast('Finish all 21 stages to open Free Roam'); break;
+      case 'restart': if (G.W.stage.free) startFree(freeSeed, freeMode); else startStage(G.W.stage.id); break;
+      case 'quit': if (G.W.stage.free) show(freeMode === 'roam' ? 'title' : 'modes'); else show('rally', G.W.stage.ci); break;
+      case 'freeroam': Audio2.click(); startFree(undefined, 'roam'); break;
+      case 'modes': Audio2.click(); show('modes'); break;
+      case 'freemode': Audio2.click(); startFree(undefined, v); break;
+      case 'freeretry': startFree(freeSeed, freeMode); break;
+      case 'freelocked': toast('Finish all 21 stages to open the free modes'); break;
       case 'champ': Audio2.medal(3); show('champ'); break;
     }
   }
@@ -3897,29 +4412,30 @@ const UI = (() => {
     };
     loadStage(id, Save.d.car, Save.d.paint[Save.d.car] || 0, { ghost: g }).then(done);
   }
-  let freeSeed = 0;
-  function startFree(seed) {
+  let freeSeed = 0, freeMode = 'roam';
+  function startFree(seed, mode) {
+    if (mode && MODES[mode]) freeMode = mode; mode = freeMode; const M = MODES[mode];
     if (seed == null) seed = (Math.random() * 4294967296) >>> 0;
     freeSeed = seed; results = null;
     show(''); $('hud').hidden = true;
-    $('l-ss').textContent = 'Free Roam · open country'; $('l-name').textContent = 'Free Roam'; $('l-blurb').textContent = 'No road. Follow the compass to the arch.'; $('l-bar').style.width = '0'; $('loading').hidden = false;
+    $('l-ss').textContent = 'Free Roam · ' + M.tag; $('l-name').textContent = M.name; $('l-blurb').textContent = M.blurb; $('l-bar').style.width = '0'; $('loading').hidden = false;
     Audio2.music(false); Audio2.silence();
     const done = () => {
       $('loading').hidden = true; $('hud').hidden = false;
       noteIdx = 0; saidTo = -1; voiced = -1; noteKey = ''; lastSurf = -1; surfT = 0; deltaT = 0;
       $('h-notes').innerHTML = ''; $('h-delta').hidden = true; $('h-count').hidden = true; $('h-wrong').hidden = true;
-      $('h-ss').textContent = 'FREE ROAM';
+      $('h-ss').textContent = M.name.toUpperCase();
       $('h-prog').querySelectorAll('b').forEach(b => b.remove());
       const f = G.W.free, sc = 70 / (f.D * 1.15), cx = (f.sx + f.fx) / 2, cy = (f.sy + f.fy) / 2;
       mapBase = makeCanvas(84, 84); const c = mapBase.getContext('2d');
       c.fillStyle = 'rgba(13,15,21,.6)'; c.fillRect(0, 0, 84, 84);
       c.fillStyle = '#3ddc84'; c.beginPath(); c.arc(42 + (f.sx - cx) * sc, 42 + (f.sy - cy) * sc, 3, 0, TAU); c.fill();
-      c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(42 + (f.fx - cx) * sc, 42 + (f.fy - cy) * sc, 3, 0, TAU); c.fill();
+      if (!f.noFinish) { c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(42 + (f.fx - cx) * sc, 42 + (f.fy - cy) * sc, 3, 0, TAU); c.fill(); }
       mapBase.info = { sc, ox: 42, oy: 42, m: { x0: cx, y0: cy } };
       applySettings();
-      toast('Follow the compass to the arch');
+      toast(mode === 'roam' ? 'Follow the compass to the arch' : M.blurb);
     };
-    loadStage('free', 'hopper', Save.d.paint.hopper || 0, { free: true, seed }).then(done);
+    loadStage('free', M.car, Save.d.paint[M.car] || 0, { free: true, seed, fmode: mode }).then(done);
   }
   function pause() { if (G.state !== 'race' || G.run.state === 'done') return; G.state = 'paused'; Audio2.silence(); show('pause'); }
   function resume() { if (G.state !== 'paused') return; show(''); G.state = 'race'; G.last = performance.now(); }
@@ -3955,19 +4471,21 @@ const UI = (() => {
     pollPad();
     if (!G.run || $('hud').hidden) return;
     const run = G.run, car = run.car, tr = G.W.track;
-    $('h-time').textContent = fmtTime(run.state === 'done' ? run.finishT : run.t + run.penalty);
+    $('h-time').textContent = G.W.free && G.W.free.mode === 'surf' && run.state !== 'done' ? fmtTime(Math.max(0, run.m.lim - run.t)) : fmtTime(run.state === 'done' ? run.finishT : run.t + run.penalty);
     const kmh = car.speed / 7.5 * 3.6;
     $('h-speed').textContent = Math.round(set().mph ? kmh * 0.621 : kmh);
     $('h-gear').textContent = car.vf < -2 ? 'R' : car.gear;
     if (G.W.free) {
-      const f = G.W.free, ux = f.fx - car.x, uy = f.fy - car.y, dist = Math.hypot(ux, uy) || 1, nx = ux / dist, ny = uy / dist;
+      const f = G.W.free, tgt = freeTarget(run), tg = tgt || { x: f.fx, y: f.fy }, ux = tg.x - car.x, uy = tg.y - car.y, dist = Math.hypot(ux, uy) || 1, nx = ux / dist, ny = uy / dist;
       const sx = cam.cs * nx - cam.sn * ny, sy = (cam.sn * nx + cam.cs * ny) * SQ;
-      $('h-compass').hidden = false;
+      $('h-compass').hidden = !tgt; if (tgt) $('h-carrow').firstElementChild.setAttribute('fill', tgt.col);
       $('h-carrow').setAttribute('transform', 'rotate(' + (Math.atan2(sy, sx) * 180 / Math.PI + 90).toFixed(1) + ' 40 40)');
       const m = dist / 7.5; $('h-cdist').textContent = set().mph ? Math.round(m * 3.281) + ' ft' : Math.round(m) + ' m';
-      $('h-prog').firstElementChild.style.width = clamp((1 - dist / f.D) * 100, 0, 100) + '%';
-      const sk = run.stuck && run.state === 'run'; $('h-stuck').hidden = !sk; if (sk) $('h-stuck').textContent = 'Stuck ' + Math.ceil(run.stuck.t);
+      $('h-prog').firstElementChild.style.width = (f.mode === 'surf' ? clamp(run.t / run.m.lim * 100, 0, 100) : clamp((1 - dist / f.D) * 100, 0, 100)) + '%';
+      const sk = run.stuck && run.state === 'run'; $('h-stuck').hidden = !sk; if (sk) $('h-stuck').textContent = (run.stuck.hud || 'Stuck') + ' ' + Math.ceil(run.stuck.t);
+      { const hh = modeHud(run); if (hh !== fmHtml) { fmHtml = hh; $('h-fm').innerHTML = hh; } }
     } else {
+      if (fmHtml) { fmHtml = ''; $('h-fm').innerHTML = ''; }
       if (!$('h-compass').hidden) { $('h-compass').hidden = true; $('h-stuck').hidden = true; }
       $('h-prog').firstElementChild.style.width = clamp((car.fi - tr.startI) / (tr.finishI - tr.startI) * 100, 0, 100) + '%';
     }
@@ -4026,7 +4544,7 @@ const UI = (() => {
     else { e.textContent = 'Split ' + (i + 1); e.className = 'neu'; }
     e.hidden = false; deltaT = 3.2;
   };
-  U.finish = (run) => { if (G.attract) return; results = bankRun(run); $('h-notes').innerHTML = ''; noteKey = ''; toast('Finish'); Audio2.call([results.medal === 3 ? 'done_gold' : results.newBest && results.prev != null ? 'done_best' : results.medal === 2 ? 'done_silver' : results.medal === 1 ? 'done_bronze' : 'done_ok']); };
+  U.finish = (run) => { if (G.attract) return; results = bankRun(run); $('h-notes').innerHTML = ''; noteKey = ''; toast(results.fail || 'Finish'); if (!results.fail) Audio2.call([results.medal === 3 ? 'done_gold' : results.newBest && results.prev != null ? 'done_best' : results.medal === 2 ? 'done_silver' : results.medal === 1 ? 'done_bronze' : 'done_ok']); };
   function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); toastT = 1.8; }
   U.toast = toast;
   U.haptic = (ms) => { if (set().vib && touchMode && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* no haptics */ } } };
@@ -4149,7 +4667,7 @@ function loadStage(stageId, carId, paint, opts) {
     prog(0.02, 'Laying out the stage');
     setTimeout(() => {
       if (token !== G.loadToken) return;
-      const W = opts.free ? buildFreeWorld(opts.seed) : buildWorld(stage);
+      const W = opts.free ? buildFreeWorld(opts.seed, opts.fmode) : buildWorld(stage);
       let mi = 0;
       const bakeSome = () => {
         if (token !== G.loadToken) return;
