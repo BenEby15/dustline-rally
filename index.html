@@ -227,6 +227,7 @@ input[type=range]{width:150px;accent-color:var(--hot);height:32px}
 #h-compass{position:absolute;left:50%;bottom:calc(var(--sb) + 14px);transform:translateX(-50%);width:80px;text-align:center;pointer-events:none}
 #h-cdist{margin-top:2px;color:var(--paper);background:rgba(13,15,21,.6);padding:2px 6px;border-radius:3px;display:inline-block}
 #h-stuck{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:var(--disp);font-weight:900;font-size:clamp(34px,9vw,64px);color:var(--paper);text-shadow:0 4px 0 rgba(0,0,0,.4)}
+#h-fm.road{top:calc(var(--st) + 136px);left:var(--gl);right:auto;align-items:flex-start}.heat{display:flex;gap:4px;font-size:clamp(24px,5vw,32px);line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.5)}.heat i{font-style:normal;color:rgba(255,255,255,.22)}.heat i.on{color:#ffd23a;text-shadow:0 0 12px rgba(255,210,58,.7)}.heat.hot i.on{animation:heatflash .5s steps(1) infinite}@keyframes heatflash{0%{color:#ff3b4a;text-shadow:0 0 14px #ff3b4a}50%{color:#4aa0ff;text-shadow:0 0 14px #4aa0ff}}
 #h-fm{position:absolute;left:0;right:0;top:calc(var(--st) + 52px);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;font-family:var(--disp);color:var(--paper);text-shadow:0 2px 0 rgba(0,0,0,.45)}
 #h-fm .fbig{font-weight:900;font-size:clamp(34px,8vw,56px);line-height:1}#h-fm .fbig small{font-size:.5em;opacity:.7}
 #h-fm .fl{font-weight:800;font-size:18px;text-transform:uppercase;letter-spacing:.04em;text-align:center;padding:0 12px}
@@ -1113,7 +1114,7 @@ function vFlag(bands, vertical, dot) {
   }, 3);
   return v;
 }
-const FLAGS = { fi: [[0xf5f5f5, 0x2456a9, 0xf5f5f5], 0], it: [[0x2f9b4f, 0xf5f5f5, 0xd0362e], 1], ke: [[0x1b1b1b, 0xb82a25, 0x2a7a3a], 0], se: [[0x2c6bb3, 0xf5cf2e, 0x2c6bb3], 0], wa: [[0xf5f5f5, 0x2f9b4f], 0, 0xd0362e], ma: [[0xc4302b], 0, 0x2a7a3a], jp: [[0xf5f5f5], 0, 0xc4302b] };
+const FLAGS = { fi: [[0xf5f5f5, 0x2456a9, 0xf5f5f5], 0], it: [[0x2f9b4f, 0xf5f5f5, 0xd0362e], 1], ke: [[0x1b1b1b, 0xb82a25, 0x2a7a3a], 0], se: [[0x2c6bb3, 0xf5cf2e, 0x2c6bb3], 0], wa: [[0xf5f5f5, 0x2f9b4f], 0, 0xd0362e], ma: [[0xc4302b], 0, 0x2a7a3a], jp: [[0xf5f5f5], 0, 0xc4302b], le: [[0xff4fa3, 0x1ec8d8, 0xffb14a], 0] };
 for (const k in FLAGS) def('flag_' + k, { N: 32, col: 1 }, () => vFlag(FLAGS[k][0], FLAGS[k][1], FLAGS[k][2]));
 def('fence', { N: 48, col: [8, 1], knock: false }, () => { const v = new Vox(16, 1, 6); for (const x of [0, 5, 10, 15]) v.box(x, 0, 0, x + 1, 1, 6, 0x7a5a3c); v.box(0, 0, 2, 16, 1, 3, 0x93704a); v.box(0, 0, 4, 16, 1, 5, 0x93704a); return v; });
 def('fence_white', { N: 48, col: [8, 1] }, () => { const v = new Vox(16, 1, 6); for (const x of [0, 5, 10, 15]) v.box(x, 0, 0, x + 1, 1, 6, 0xe8e4d8); v.box(0, 0, 2, 16, 1, 3, 0xf5f1e6); v.box(0, 0, 4, 16, 1, 5, 0xf5f1e6); return v; });
@@ -1290,6 +1291,62 @@ def('nobori', { N: 32, col: 1, knock: true }, () => { const v = new Vox(2, 5, 20
 def('rock_jp', { N: 32, col: 4, grain: 0.05 }, () => vRock({ r: 5, h: 4, c: [0x6a6a66, 0x80807a, 0x96968e], seed: 130, moss: 0.4 }));
 def('bush_jp', { N: 16, grain: 0.06 }, () => vBush({ r: 4, h: 4, c: [0x2f6a38, 0x3f8443, 0x5a9e4a], seed: 131, flower: 0xf5b5cc }));
 def('trophy', { N: 96, shadow: false }, () => { const v = new Vox(14, 14, 22), G = 0xe8c040, D = 0xb8902a; v.box(3, 3, 0, 11, 11, 3, 0x3a2a22); v.cyl(7, 7, 3, 8, 1.5, D); v.cyl(7, 7, 8, 18, t => 2.5 + t * 3.5, (x, y, z) => hashf(x, y, z) < 0.2 ? 0xfff0a0 : G); v.cyl(7, 7, 17, 18, 5, 0x8a6a1a); for (let z = 11; z < 17; z++) { v.set(0 + (z < 13 || z > 15 ? 1 : 0), 7, z, G); v.set(13 - (z < 13 || z > 15 ? 1 : 0), 7, z, G); } return v; });
+
+// ----- Leonida (neon coast) -----
+for (let i = 0; i < 2; i++) def('palm' + i, { N: 24, col: 2, grain: 0.05 }, () => {
+  const v = new Vox(37, 37, 52), cx = 16, cy = 18, H = 28 + i * 7, rnd = mulberry32(310 + i), G = [0x2c8a48, 0x3fa85a, 0x5cc276];
+  let tx = cx, ty = cy;
+  for (let z = 0; z < H; z++) { tx = cx + Math.sin(z / H * 1.5) * (3 + i * 2); ty = cy + Math.sin(z / H * 2.2) * i * 1.5; v.cyl(tx, ty, z, z + 1, 1.7 - z / H * 0.6, (x, y, zz) => (zz % 3 === 0) ? 0x7a563a : 0x976c4b); }
+  for (let k = 0; k < 9; k++) {
+    const a = k / 9 * Math.PI * 2 + rnd() * 0.3, len = 11 + rnd() * 3;
+    for (let t = 1; t <= len; t++) {
+      const droop = t * 0.3 + Math.max(0, t - len * 0.55) * 0.55, x = Math.round(tx + Math.cos(a) * t), y = Math.round(ty + Math.sin(a) * t), z = Math.round(H + 3 - droop), c = G[(t + k) % 3];
+      v.set(x, y, z, c); v.set(x + 1, y, z, c); v.set(Math.round(x - Math.sin(a)), Math.round(y + Math.cos(a)), z, G[k % 3]);
+    }
+  }
+  v.ell(tx, ty, H + 1, 2.4, 2.4, 2, 0x6a4a2c);
+  return v;
+});
+def('mangrove', { N: 20, col: 2.4, grain: 0.06 }, () => {
+  const v = new Vox(26, 26, 24), rnd = mulberry32(77), L = [0x2a6a45, 0x39835a, 0x4e9d6c];
+  for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28 + rnd(), r = 7 + rnd() * 3; v.line(13, 13, 9, Math.round(13 + Math.cos(a) * r), Math.round(13 + Math.sin(a) * r), 0, 0x5b4634); }
+  v.cyl(13, 13, 7, 15, 2, 0x6a5240);
+  v.ell(13, 13, 17, 9, 9, 6, (x, y, z) => L[(hashf(x, y, z) * 3) | 0]);
+  return v;
+});
+def('motel', { N: 96, col: [18, 8], night: true }, (n) => {
+  const v = vHouse({ w: 36, d: 14, wallH: 11, floors: 2, roof: 'flat', wall: 0xf7a8c4, roofC: 0x7d7fa0, door: 0x1fb5c4, seed: 41, doorX: 8 }, n);
+  v.box(3, 6, 12, 5, 8, 17, 0x4a4a58);
+  v.box(1, 6, 17, 14, 8, 23, (x, y, z) => (z === 17 || z === 22 || x === 1 || x === 13) ? 0xff4fa3 : (((z === 19 || z === 20) && x % 3 !== 0) ? 0x38e8f2 : 0x1b1030), 2);
+  return v;
+});
+const STUCCO = [[0xf6b7c9, 0x2fb7b0], [0x8fe0d4, 0xf4727a], [0xf7e3a1, 0x4aa8d8]];
+STUCCO.forEach((p, i) => def('stucco' + i, { N: 96, col: [11, 8], night: true }, (n) => vHouse({ w: 22, d: 16, wallH: 9, roof: 'flat', wall: p[0], roofC: 0xc9c2b6, door: p[1], shutter: p[1], seed: 51 + i }, n)));
+def('billboard_le', { N: 64, col: [2, 2] }, () => {
+  const v = new Vox(34, 4, 36), SK = [0x2a1a4a, 0x7a2a7a, 0xd23a8a, 0xff6a5a, 0xffb04a];
+  v.box(6, 1, 0, 9, 3, 22, 0x4a4a54); v.box(24, 1, 0, 27, 3, 22, 0x4a4a54);
+  v.box(0, 0, 20, 34, 2, 36, (x, y, z) => {
+    if (z === 20 || z === 35 || x === 0 || x === 33) return 0xe9e2f0;
+    const dx = x - 17, dy = z - 28;
+    if (dx * dx + dy * dy < 30) return 0xffe27a;
+    if (z < 24 && (x + z) % 7 === 0) return 0x14102a;
+    return SK[Math.min(4, Math.floor((35 - z) / 3))];
+  }, 2);
+  return v;
+});
+def('neonsign', { N: 32, col: 1.5, knock: true }, () => {
+  const v = new Vox(11, 3, 24);
+  v.box(5, 1, 0, 6, 2, 16, 0x55555e);
+  v.box(1, 0, 14, 10, 2, 23, (x, y, z) => (x === 1 || x === 9 || z === 14 || z === 22) ? 0x38e8f2 : ((x + z) % 2 ? 0xff4fa3 : 0x2a1a4a), 2);
+  return v;
+});
+def('flamingo', { N: 16, col: 1.2, knock: true }, () => {
+  const v = new Vox(10, 5, 16), P = 0xff7fa8;
+  v.box(3, 2, 0, 4, 3, 7, 0xe8607f); v.box(5, 2, 0, 6, 3, 7, 0xe8607f);
+  v.ell(4.5, 2.5, 9, 3, 2, 2, P);
+  v.box(6, 2, 9, 7, 3, 14, P); v.box(6, 2, 14, 8, 3, 15, P); v.set(8, 2, 14, 0x2a2a30);
+  return v;
+});
 
 // ==== 20_tracks.js ====
 // ---------- surfaces ----------
@@ -1502,6 +1559,12 @@ const STAGE_SCRIPTS = {
  "jp3": "s120 l80,135 s45 r60,192 s50 s117 s59 l95,43 s58 r91,62 s39 l83,134 s19 r54,133 s79 l96,43 s50 s146 r18,222 s60 r88,97 s18 r47,129 l38,124 r48,104 l50,93 s35 l99,59 s52 r145,165 s54 l58,86 r46,99 l35,126 s65 l77,51 r35,111 l41,83 r38,86 l35,88 r63,114 r64,223 s36 l92,58 s63 r26,341 s61 c s50 v220 s220 r54,228 s29 l99,59 s39 s60 r164,41 s68 l68,67 r32,117 l55,106 r52,82 l45,104 s167 r63,165 s19 l47,128 r57,102 l47,82 r39,127 s55 r156,178 l44,102 r44,95 l35,119 s62 l55,84 r34,87 l49,118 s79 l92,44 s40 r26,345 s57 l51,109 r34,95 l46,99 s16 r45,235 r42,94 l43,123 r49,120 s50 x110 s78 c r157,38 s76 l71,118 s19 s112 l95,65 r145,129 s34 l15,314 l69,217 s38 l96,70 r48,98 s70 r84,62 s49 s104 l141,40 s66 r87,129 s20 l55,101 s70 l163,34 s88 r88,109 s60 l65,63 r76,52 s66 r70,179 s47 l49,214 s17 r65,168 s18 l80,61 s20 r36,213 s37 l106,71 r62,196"
 };
 
+Object.assign(STAGE_SCRIPTS, {
+ "le1": "s120 mmotel,l,70 l40,260 r55,300 s140 l30,400 s220 r70,180 l45,160 s90 j s160 r40,240 l60,200 s120 c r90,150 l35,320 s260 b s80 l55,200 r45,220 s100 x110 l30,300 s180 r75,160 l80,150 s60 mbillboard_le,r,40 v260 s260 r50,250 l35,300 s240 r40,200 j s140 l60,180 r30,350 s300 r60,269 s230 l36,281 s237 l31,264 s103 l63,251 l64,153 l28,159 s141 r66,221 s221 l70,215 s138 r26,167 s107 x100",
+ "le2": "s120 l50,130 r60,110 s60 l45,140 r35,200 s100 l70,90 r80,100 s40 l30,260 s150 j s70 r55,120 l50,130 s50 tmud w42 s80 b s60 l60,90 r65,100 l50,110 s40 f s70 r75,95 l70,100 r40,140 s50 ttarmac w46 s70 c l35,200 r40,180 s140 r85,70 l80,75 s90 x100 s50 l45,150 r60,110 s60 l55,130 r50,120 s70 v240 s120 r70,100 l60,120 s90 r40,160 s150 r52,137 l59,71 r52,128 l70,70 r40,72 l40,124 s50 tmud w42 s90 f s60 ttarmac w46 l77,124 r74,141 s46 l67,80 s93 c r65,147 s43 l47,103 s86 r78,109 s70 r58,117 l36,118 r37,136 s94 l59,96 r37,125 s84 l67,128 s83 x100 r65,131 s61 r70,116 s68 l52,113 s41 l50,149 s86 l36,111 r75,85 s107 r66,150 s96 l63,107 l52,112 c r80,97 r36,70 l70,104 s70 l62,130 r83,75 s115 l60,95 r58,119 l79,89 l39,123 x100 r74,148 s108 r72,101 s85 r40,112 s51 r54,93 l49,70 r52,95 l64,128",
+ "le3": "s120 l40,200 s80 r90,45 s60 l90,45 s90 v300 s100 r55,120 l60,110 s40 r45,160 s100 x110 l90,42 r90,42 s70 c s130 l50,150 r55,140 s90 mbillboard_le,l,40 v260 s130 l90,45 s40 r90,45 s100 j s90 r60,110 l55,130 s60 r30,300 s200 x120 s60 l45,170 r70,110 s80 l90,40 s50 r45,180 s260 l90,47 s97 l59,186 s113 r66,157 s129 s40 v290 s120 r55,132 s57 l54,129 s62 r90,42 s148 l90,49 s57 r51,177 s135 l38,120 s149 c r90,45 s143 s40 v243 s120 l65,194 s64 r90,46 s55 l90,50 s143 r90,41 s138 r67,114 s68 l90,42 s144 r90,41 s141 s40 v288 s120 r51,159 s61 j l90,50 s101 r90,44 s126 r55,154 s56 l90,43 s140 l44,148 s78 r90,48 s57 s40 v232 s120 l90,49 s94 l66,189 s103 r90,41 s51 x110 l45,135 s80 r90,47 s139 l60,200 s93 l90,44 s122 s40 v276 s120 r90,47 s89 r65,188 s104 l43,188 s139 l68,113 s132 l90,50 s79 x110 r49,118 s93 r61,127 s64 s40 v261 s120 r90,41 s150 l45,169 s73 r90,43 s125",
+});
+
 // ==== 22_countries.js ====
 // ---------- countries, themes, stages ----------
 // ramps run dark -> light. Road palettes are per surface.
@@ -1649,6 +1712,25 @@ const COUNTRIES = [
       { id: 'jp3', name: 'Midnight Touge', tod: 'night', weather: 'clear', blurb: 'The final stage. The whole pass, in the dark.' },
     ],
   },
+  {
+    id: 'le', name: 'Leonida', rally: 'Neon Coast Rally', surf: 'tarmac', width: 46, blurb: 'Palms, neon and swamp roads. Drive reckless and the heat comes for you.',
+    theme: {
+      ground: [0x39866a, 0x469677, 0x58a787, 0x6cb898], ground2: [0xd9c28c, 0xe8d29e, 0xf3e0b4, 0xfaebc8], floor: [0x2a6652, 0x33735c, 0x3d8066, 0x498d72],
+      patch: 0.5, tuft: 'grass', tuftC: [0x9fe0a6, 0x2c6b45], hill: 0.25,
+      road: { mud: { c: [0x5e5038, 0x6c5c40, 0x7a6848, 0x887450] } },
+      water: [0x12a5b5, 0x25c3cf, 0x6fe3e0], shore: [0xe6d6a2, 0xf6ecc6], lake: 0.62, lakeScale: 440,
+      forest: { thr: 0.46, dens: 0.42, m: [['palm0', 4], ['palm1', 4], ['mangrove', 3], ['bush_jp', 2]] },
+      open: { dens: 0.07, m: [['palm0', 3], ['palm1', 3], ['bush_jp', 3], ['flamingo', 1.5], ['boulder1', 0.4]] },
+      side: { dens: 0.26, m: [['palm0', 2], ['palm1', 2], ['bush_jp', 3], ['neonsign', 1.2], ['lamp', 1.5], ['flamingo', 0.5]] },
+      village: { houses: [['stucco0', 3], ['stucco1', 3], ['stucco2', 3], ['motel', 1.2]], props: [['neonsign', 2.5], ['lamp', 3], ['parked0', 1.5], ['parked1', 1.5], ['parked2', 1.5], ['parked3', 1.5], ['billboard_le', 0.8], ['umbrella', 2], ['bench', 1]], fence: 'rail' },
+      herd: [['flamingo', 1]], herdEvery: 150, campEvery: 460, lakeProps: [['dock', 1], ['boat', 2]], rail: 'rail', kerbs: true,
+    },
+    stages: [
+      { id: 'le1', name: 'Sunset Causeway', tod: 'golden', weather: 'clear', blurb: 'Fast sweepers along the bay. Keep it clean past the motel.' },
+      { id: 'le2', name: 'Gator Alley', tod: 'dusk', weather: 'rain', blurb: 'Swamp roads in a storm. Mud, a ford and two bridges.' },
+      { id: 'le3', name: 'Neon Mile', tod: 'neon', weather: 'clear', blurb: 'The strip at night. Square corners and a lot of cops.' },
+    ],
+  },
 ];
 const STAGES = [], STAGE_BY_ID = {};
 COUNTRIES.forEach((c, ci) => c.stages.forEach((s, si) => { s.country = c; s.ci = ci; s.si = si; s.no = STAGES.length; s.script = STAGE_SCRIPTS[s.id]; STAGES.push(s); STAGE_BY_ID[s.id] = s; }));
@@ -1663,12 +1745,15 @@ const TOD = {
   sunset: { amb: [255, 196, 150], glow: [255, 140, 60, 0.16] },
   dusk: { amb: [150, 150, 200], lights: true, dark: 0.45 },
   night: { amb: [84, 92, 150], lights: true, dark: 1 },
+  golden: { amb: [255, 176, 200], glow: [255, 90, 170, 0.2] },
+  neon: { amb: [96, 78, 165], lights: true, dark: 0.85, glow: [40, 220, 255, 0.08] },
 };
 
 // ==== 23_pars.js ====
 // reference times from a clumsy simulated keyboard driver (on/off steering taps, about 0.2s late reactions, Pikku 1300, same assists as the player); middle of three runs per stage
 const PARS = {"fi1":53.79,"fi2":76.12,"fi3":106.36,"it1":73.15,"it2":80.68,"it3":106.61,"ke1":66.89,"ke2":82.61,"ke3":108.6,"se1":75.13,"se2":88.36,"se3":104.07,"wa1":78.99,"wa2":104.21,"wa3":119.65,"ma1":73.91,"ma2":98.81,"ma3":122.95,"jp1":85.43,"jp2":104.29,"jp3":143.71};
 
+Object.assign(PARS, { le1: 84.53, le2: 98.84, le3: 119.2 });
 // ==== 30_world.js ====
 // ---------- world: ground texture, water, scenery ----------
 const CS = 128;
@@ -2392,7 +2477,7 @@ function collideCar(run, car, fx) {
               W.ofl[o] |= OB_GONE;
               const heavy = W.or[o] > 3.2;
               car.vx *= heavy ? 0.9 : 0.97; car.vy *= heavy ? 0.9 : 0.97;
-              if (fx) fx.knock(run, o, car);
+              if (fx) fx.knock(run, o, car); if (run.H) heatAdd(run, 0.22);
               break;
             }
           }
@@ -2406,7 +2491,7 @@ function collideCar(run, car, fx) {
             // glancing blows turn the nose away
             const cr = (ca * ny - sa * nx);
             car.w += clamp(cr * imp * 0.012 * (k - 1 || 0.5), -2.5, 2.5);
-            if (imp > 25 && car.hitT <= 0) { car.hitT = 0.25; run.hits++; if (fx) fx.crash(car, imp, px - nx * CR, py - ny * CR, W.om[o]); }
+            if (imp > 25 && car.hitT <= 0) { car.hitT = 0.25; run.hits++; if (run.H) heatAdd(run, imp > 90 ? 0.7 : 0.3); if (fx) fx.crash(car, imp, px - nx * CR, py - ny * CR, W.om[o]); }
           }
         }
       }
@@ -2421,7 +2506,7 @@ function makeRun(W, carId, paint, mode) {
     split: 0, splitT: [], penalty: 0, hits: 0, resets: 0, wrongT: 0, tick: 0, rec: [], finishT: 0, doneT: 0, topSpeed: 0, airT: 0, driftT: 0,
     wet: W.stage.weather === 'rain', msg: null,
   };
-  run.bog = 0; run.stuck = null; run.stuckN = 0; run.prevAlong = null; run.m = W.free ? modeRunInit(W) : null; run.fail = null;
+  run.bog = 0; run.stuck = null; run.stuckN = 0; run.prevAlong = null; run.m = W.free ? modeRunInit(W) : null; run.fail = null; run.H = !W.free && heatActive(W) ? heatInit(W) : null;
   if (W.free) { const f = W.free, c = run.car; c.x = f.sx - Math.cos(f.h) * 30; c.y = f.sy - Math.sin(f.h) * 30; c.a = f.h; c.vx = c.vy = c.vf = c.vl = c.w = c.speed = 0; }
   else placeCar(W, run.car, W.track.startI - 9);
   return run;
@@ -2472,6 +2557,7 @@ function stepRun(run, inp, fx) {
     const head = angDiff(car.a, tr.a[clamp(car.fi | 0, 0, tr.n - 1)]);
     if (Math.abs(head) > 2.0 && car.vf > 30) run.wrongT += dt; else run.wrongT = 0;
     }
+    if (run.H) heatStep(run, dt, fx);
     if (run.tick % 12 === 0) run.rec.push(Math.round(car.x * 2), Math.round(car.y * 2), Math.round(car.a * 100));
   }
   // rescue
@@ -2907,6 +2993,7 @@ function renderFrame(G, dt) {
       const e = world.ents[-1000 - o];
       if (e.live) drawStackLive(ctx, e.live, _dx[i], _dy[i] - (e.z || 0), e.a + cam.phi, { roll: e.roll || 0, pitch: e.pitch || 0 });
       else drawBaked(ctx, e.m, _dx[i], _dy[i] - (e.z || 0), e.a + cam.phi);
+      if (e.kind === 'cop') heatGlow(ctx, _dx[i], _dy[i] - (e.z || 0), e.ph);
     } else {
       const d = debris[-3 - o];
       if (d.life < 0.5 && (V.frame & 1)) continue;
@@ -3345,7 +3432,7 @@ function rallyBoard(country) {
   return { rows, complete: done.length === country.stages.length, done: done.length, pos: rows.find(r => r.you).pos };
 }
 function rallyPos(country) { const b = rallyBoard(country); return b && b.complete ? b.pos : 0; }
-function unlocked(ci) { if (ci === 0 || ci <= (Save.d.open || 0)) return true; const p = rallyPos(COUNTRIES[ci - 1]); return p > 0 && p <= UNLOCK_POS; }
+function unlocked(ci) { if (ci === 0 || ci <= (Save.d.open || 0)) return true; if (COUNTRIES[ci] && COUNTRIES[ci].id === 'le' && /neon|free/.test(location.hash)) return true; const p = rallyPos(COUNTRIES[ci - 1]); return p > 0 && p <= UNLOCK_POS; }
 function seasonBoard() {
   const pts = {}; RIVALS.forEach(r => pts[r.name] = 0); pts.You = 0;
   let rallies = 0;
@@ -3659,7 +3746,7 @@ function bankFree(run) {
   Save.store();
   return out;
 }
-function freeUnlocked() { return location.hash === '#free' || Object.keys(Save.d.best).length >= STAGES.length; }
+function freeUnlocked() { return location.hash === '#free' || STAGES.every(s => s.country.id === 'le' || Save.d.best[s.id]); }
 
 // ==== 67_modes.js ====
 // ---------- Free Roam modes: Smuggler's Run, Dune Surf, Rescue Run, Wild West Heist ----------
@@ -4117,6 +4204,146 @@ function modeBestText(md) {
 }
 const fmNum = (n) => Math.round(n).toLocaleString('en-GB');
 
+// ==== 68_heat.js ====
+// ---------- Heat: on the Leonida stages, reckless driving raises your wanted level and cruisers chase you down the road ----------
+// Heat is a number 0..5.99; the stars are its floor. Cops ride the stage centre line (s = sample index, lat = sideways offset) and live in W.ents.
+const HEAT = { ON: true };
+GLOWS.push(['motel', 56, 14], ['stucco', 44, 6], ['billboard', 60, 20], ['neonsign', 34, 10]);
+function heatActive(W) { return HEAT.ON && !!W.country && W.country.id === 'le'; }
+
+let _copM = null;
+function copModels() {
+  if (_copM) return _copM;
+  const sp = CAR_BY_ID.volpe, pt = { body: 0xf3efe6, acc: 0x1d1d24, style: 'split' };
+  _copM = [0, 1].map(k => {
+    const v = buildCarVox(sp, pt), cx = 12, z = sp.roof + 1;
+    v.box(cx - 2, 2, z, cx + 2, 11, z + 1, 0x2a2a32);
+    v.box(cx - 2, 2, z + 1, cx + 2, 6, z + 2, k ? 0x5a1418 : 0xff3b3b, k ? 1 : 2);
+    v.box(cx - 2, 7, z + 1, cx + 2, 11, z + 2, k ? 0x3a8aff : 0x14204a, k ? 2 : 1);
+    const m = v.toModel({ noGround: true }); m.name = 'cop' + k; return m;
+  });
+  return _copM;
+}
+
+function heatInit(W) {
+  W.ents = [];
+  return { pts: 0, stars: 0, peak: 0, cops: [], blocks: [], gainT: 0, spawnT: 1.5, rbT: 10, ramCd: 0, bust: 0, busts: 0, rams: 0, flash: 0, near: false, msg: '', msgT: 0, caught: 0 };
+}
+function heatAdd(run, p) { const H = run.H; if (!H) return; H.pts = Math.min(5.99, H.pts + p); H.gainT = 0; }
+function heatSay(H, fx, t) { H.msg = t; H.msgT = 2.2; if (fx) fx.msg(t); }
+
+function heatSpawnCop(H, W, car) {
+  const tr = W.track, s = Math.max(2, car.fi - (92 + Math.random() * 30)), slot = [0, -14, 14, -26, 26][H.cops.length % 5];
+  if (car.fi - s < 45) return; // too close to the start line to appear from behind
+  const e = entAdd(W, { live: copModels()[0], x: 0, y: 0, a: 0, roll: 0, pitch: 0, kind: 'cop', ph: 0 });
+  const c = { e, s, lat: slot * 0.3, v: Math.max(40, car.speed * 0.8), slot, stun: 0, k: H.cops.length & 1 };
+  H.cops.push(c); heatPlace(tr, c);
+}
+const _hp = { x: 0, y: 0, a: 0 };
+function heatPlace(tr, c, yaw) {
+  trackPoint(tr, c.s, c.lat, _hp);
+  c.e.x = _hp.x; c.e.y = _hp.y; c.e.a = _hp.a + (yaw || 0);
+}
+function heatRemove(H, W, c) {
+  const i = W.ents.indexOf(c.e); if (i >= 0) W.ents.splice(i, 1);
+  const j = H.cops.indexOf(c); if (j >= 0) H.cops.splice(j, 1);
+}
+function heatBlock(H, W, car) {
+  const tr = W.track, s = Math.round(car.fi + 250);
+  if (s > tr.finishI - 30) return;
+  const hw = tr.w[s], g = Math.random() < 0.5 ? -1 : 1, b = { s, ents: [] };
+  for (const lat of [-g * hw * 0.32, -g * hw * 0.78]) {
+    const e = entAdd(W, { live: copModels()[0], x: 0, y: 0, a: 0, roll: 0, pitch: 0, kind: 'cop', ph: 0, block: true });
+    trackPoint(tr, s, lat, _hp); e.x = _hp.x; e.y = _hp.y; e.a = _hp.a + Math.PI / 2 + (Math.random() - 0.5) * 0.5;
+    b.ents.push(e);
+  }
+  H.blocks.push(b);
+}
+
+function heatStep(run, dt, fx) {
+  const H = run.H, W = run.W, tr = W.track, car = run.car;
+  H.flash += dt; H.gainT += dt; H.msgT = Math.max(0, H.msgT - dt); H.ramCd = Math.max(0, H.ramCd - dt); H.spawnT -= dt; H.rbT -= dt;
+  // what raises the heat
+  if (car.speed > 110) for (const z of tr.zones) if (car.fi >= z.i0 && car.fi <= z.i1) { heatAdd(run, (z.t === 'crowd' ? 0.55 : 0.35) * dt); break; }
+  if (car.edge > 8 && car.speed > 60) heatAdd(run, 0.16 * dt);
+  if (car.slip > 45 && car.speed > 90) heatAdd(run, 0.07 * dt);
+  const stars = Math.floor(H.pts);
+  if (stars !== H.stars) {
+    if (stars > H.stars) heatSay(H, fx, 'Wanted ' + '★'.repeat(stars)); else if (stars === 0) heatSay(H, fx, 'You lost them');
+    H.stars = stars; if (stars > H.peak) H.peak = stars;
+  }
+  // cops
+  if (H.cops.length < H.stars && H.spawnT <= 0) { heatSpawnCop(H, W, car); H.spawnT = 2.4; }
+  const topV = 118 + 17 * H.stars;
+  let near = 0, close = false, hold = 0;
+  for (let ci = H.cops.length - 1; ci >= 0; ci--) {
+    const c = H.cops[ci], e = c.e, gap = (car.fi - c.s) * STEP;
+    c.stun = Math.max(0, c.stun - dt);
+    let tgt = Math.min(topV, car.speed + clamp(gap * 0.14, -45, 70));
+    let kk = 0; for (let j = 0; j < 14; j += 3) kk = Math.max(kk, Math.abs(tr.k[Math.min(tr.n - 1, Math.round(c.s) + j)]));
+    if (kk > 1e-4) tgt = Math.min(tgt, Math.sqrt(95 / kk));
+    if (c.stun > 0) tgt = Math.min(tgt, 22);
+    c.v += clamp(tgt - c.v, -150 * dt, 80 * dt);
+    c.s = Math.min(tr.n - 3, c.s + c.v * dt / STEP);
+    const hw = tr.w[Math.round(c.s)] - 9, want = gap > 260 ? c.slot * 0.4 : clamp(car.d + c.slot, -hw, hw), dl = clamp(want - c.lat, -45 * dt, 45 * dt);
+    c.lat += dl; heatPlace(tr, c, clamp(dl / dt * 0.012, -0.5, 0.5));
+    e.roll += (clamp(dl / dt * 0.004, -0.15, 0.15) - e.roll) * Math.min(1, 6 * dt);
+    e.live = copModels()[((Math.floor(H.flash / 0.16) + c.k) & 1)]; e.ph = (Math.floor(H.flash / 0.16) + c.k) & 1;
+    const dx = e.x - car.x, dy = e.y - car.y, d = Math.hypot(dx, dy);
+    if (d < 520) near++;
+    if (d < 21 && H.ramCd <= 0) {
+      H.ramCd = 1.6; H.rams++; run.hits++; run.penalty += 1.5; car.vx *= 0.85; car.vy *= 0.85; c.stun = 1.0; c.v *= 0.5; c.lat += (c.lat >= car.d ? 1 : -1) * 10;
+      if (fx) { fx.crash(car, 90, (e.x + car.x) / 2, (e.y + car.y) / 2, -1); fx.msg('Rammed by the cops +1.5s'); }
+    }
+    if (d < 30 && Math.hypot(car.vx - Math.cos(e.a) * c.v, car.vy - Math.sin(e.a) * c.v) < 45) hold++;
+    if (d < 36) close = true;
+    if (H.stars === 0 && (d > 420 || H.gainT > 8)) heatRemove(H, W, c);
+    else if (ci >= H.stars && d > 450) heatRemove(H, W, c); // fewer stars: the far ones turn back
+  }
+  H.near = close;
+  // busted: hold alongside you
+  if (hold > 0) H.bust += dt * (0.5 + 0.15 * hold); else H.bust = Math.max(0, H.bust - 0.6 * dt);
+  if (H.bust >= 1) {
+    H.bust = 0; H.busts++; run.penalty += 8; H.pts = Math.max(0, H.pts - 2.2); car.vx *= 0.5; car.vy *= 0.5;
+    for (const c of H.cops) { c.stun = 3; c.v = 0; }
+    heatSay(H, fx, 'BUSTED +8s');
+  }
+  // cooling off: nobody near, nothing reckless for a while
+  if (H.pts > 0 && !close && near === 0 && H.gainT > 3) H.pts = Math.max(0, H.pts - 0.4 * dt);
+  // roadblocks at four stars
+  if (H.stars >= 4 && H.rbT <= 0 && !H.blocks.length) { heatBlock(H, W, car); H.rbT = 16; }
+  for (let bi = H.blocks.length - 1; bi >= 0; bi--) {
+    const b = H.blocks[bi];
+    if (car.fi > b.s + 30) { for (const e of b.ents) { const i = W.ents.indexOf(e); if (i >= 0) W.ents.splice(i, 1); } H.blocks.splice(bi, 1); continue; }
+    for (const e of b.ents) {
+      e.live = copModels()[(Math.floor(H.flash / 0.16)) & 1]; e.ph = (Math.floor(H.flash / 0.16)) & 1;
+      if (H.ramCd <= 0 && Math.hypot(e.x - car.x, e.y - car.y) < 19) {
+        H.ramCd = 1.5; H.rams++; run.hits++; run.penalty += 3; car.vx *= 0.5; car.vy *= 0.5;
+        if (fx) { fx.crash(car, 140, e.x, e.y, -1); fx.msg('Roadblock +3s'); }
+      }
+    }
+  }
+}
+
+// flashing light glow around a cruiser (screen space, drawn after the car)
+function heatGlow(ctx, x, y, ph) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x + (ph ? 5 : -5), y - 12, 0, x + (ph ? 5 : -5), y - 12, 44);
+  g.addColorStop(0, ph ? 'rgba(70,140,255,0.55)' : 'rgba(255,50,60,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - 60, y - 70, 120, 120); ctx.restore();
+}
+
+function heatHud(run) {
+  const H = run.H;
+  if (!H || run.state === 'done') return '';
+  if (H.stars === 0 && H.msgT <= 0 && H.bust <= 0.02) return '';
+  let s = '<div class="heat' + (H.near ? ' hot' : '') + '">';
+  for (let i = 0; i < 5; i++) s += '<i class="' + (i < H.stars ? 'on' : '') + '">★</i>';
+  s += '</div>';
+  if (H.bust > 0.02) s += fmBar('Busted', H.bust * 100, '#3b8bff');
+  return s;
+}
+
 // ==== 70_ui.js ====
 // ---------- menus, HUD, input ----------
 const UI = (() => {
@@ -4133,7 +4360,7 @@ const UI = (() => {
   const flagBand = (id) => { const f = FLAGS[id]; let cols = f[0].slice(); if (f[2] != null && cols.length < 3) cols = cols.length === 1 ? [cols[0], f[2], cols[0]] : [cols[0], f[2], cols[1]]; return cols.map(c => '<i style="background:' + cssCol(c) + '"></i>').join(''); };
   const medalDot = (m) => '<span class="medal m' + (m || 0) + '"></span>';
   const SEV_COL = ['', '#ff5a5a', '#ff8a3c', '#ffd23f', '#b7e04a', '#5fd98a', '#8fe0e0'];
-  const TOD_NAME = { day: 'Day', sunset: 'Sunset', dusk: 'Dusk', night: 'Night' }, WX_NAME = { clear: 'Clear', rain: 'Rain', snow: 'Snowfall', fog: 'Fog', sand: 'Sandstorm' };
+  const TOD_NAME = { day: 'Day', sunset: 'Sunset', dusk: 'Dusk', night: 'Night', golden: 'Golden hour', neon: 'Neon night' }, WX_NAME = { clear: 'Clear', rain: 'Rain', snow: 'Snowfall', fog: 'Fog', sand: 'Sandstorm' };
   const kmOf = (len) => (len / 7.5 / 1000);
 
   // ----- stage mini maps -----
@@ -4193,7 +4420,7 @@ const UI = (() => {
         '<p>Seven countries, twenty-one stages, six cars. Every tree, house and car is a stack of flat pixel slices.</p></div>' +
         '<div class="tmenu"><button class="btn go" data-a="drive" data-v="' + ns.id + '">' + (drove ? 'Continue' : 'Start rally') + '<small>SS' + (ns.si + 1) + ' ' + ns.name + ' · ' + ns.country.name + '</small></button>' +
         '<div class="row"><button class="btn sm" data-a="rallies">Rallies</button><button class="btn sm" data-a="garage">Garage</button><button class="btn sm" data-a="settings">Settings</button><button class="btn sm" data-a="' + (freeUnlocked() ? 'modes' : 'freelocked') + '">Modes</button></div>' +
-        '<div class="tstat"><span><b>' + drove + '</b>/21 stages</span><span><b>' + mc.n + '</b> medals</span><span><b>' + fmtCr(Save.d.credits) + '</b> credits</span>' + (Save.ok ? '' : '<span style="color:var(--bad)">This browser is blocking saves</span>') + '</div></div></section>';
+        '<div class="tstat"><span><b>' + drove + '</b>/' + STAGES.length + ' stages</span><span><b>' + mc.n + '</b> medals</span><span><b>' + fmtCr(Save.d.credits) + '</b> credits</span>' + (Save.ok ? '' : '<span style="color:var(--bad)">This browser is blocking saves</span>') + '</div></div></section>';
     },
     modes() {
       const BANDS = { roam: ['#c27a4a', '#e4c488', '#3f8478'], smuggler: ['#1c2038', '#5a6aa8', '#fff4c8'], surf: ['#e4c488', '#f0b840', '#d08a56'], rescue: ['#d9372e', '#f2efe6', '#d9372e'], heist: ['#7a3f2a', '#c89a3c', '#2a2a30'] };
@@ -4370,7 +4597,7 @@ const UI = (() => {
       case 'modes': Audio2.click(); show('modes'); break;
       case 'freemode': Audio2.click(); startFree(undefined, v); break;
       case 'freeretry': startFree(freeSeed, freeMode); break;
-      case 'freelocked': toast('Finish all 21 stages to open the free modes'); break;
+      case 'freelocked': toast('Finish the first 21 stages to open the free modes'); break;
       case 'champ': Audio2.medal(3); show('champ'); break;
     }
   }
@@ -4483,9 +4710,9 @@ const UI = (() => {
       const m = dist / 7.5; $('h-cdist').textContent = set().mph ? Math.round(m * 3.281) + ' ft' : Math.round(m) + ' m';
       $('h-prog').firstElementChild.style.width = (f.mode === 'surf' ? clamp(run.t / run.m.lim * 100, 0, 100) : clamp((1 - dist / f.D) * 100, 0, 100)) + '%';
       const sk = run.stuck && run.state === 'run'; $('h-stuck').hidden = !sk; if (sk) $('h-stuck').textContent = (run.stuck.hud || 'Stuck') + ' ' + Math.ceil(run.stuck.t);
-      { const hh = modeHud(run); if (hh !== fmHtml) { fmHtml = hh; $('h-fm').innerHTML = hh; } }
+      { const hh = modeHud(run); if (hh !== fmHtml) { fmHtml = hh; $('h-fm').innerHTML = hh; $('h-fm').classList.remove('road'); } }
     } else {
-      if (fmHtml) { fmHtml = ''; $('h-fm').innerHTML = ''; }
+      { const hh = run.H ? heatHud(run) : ''; if (hh !== fmHtml) { fmHtml = hh; $('h-fm').innerHTML = hh; $('h-fm').classList.toggle('road', !!hh); } }
       if (!$('h-compass').hidden) { $('h-compass').hidden = true; $('h-stuck').hidden = true; }
       $('h-prog').firstElementChild.style.width = clamp((car.fi - tr.startI) / (tr.finishI - tr.startI) * 100, 0, 100) + '%';
     }
